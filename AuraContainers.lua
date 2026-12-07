@@ -81,6 +81,27 @@ local function AddRanks(ids, name)
     end
 end
 
+-- Buffs whose aura on the player has a different spell ID from the spell you
+-- cast (or that come from a talent and aren't in your spellbook). The game
+-- matches indicators by ID, so these IDs are added by name.
+L.AC_EXTRA_AURA_IDS = {
+    ["Prayer of Mending"] = { 41635, 41637, 48110, 48111, 1240848 }, -- the buff that jumps (1240848 on WoW Forever)
+    ["Inspiration"] = { 14893, 15357, 15359 },           -- priest talent proc
+    ["Ancestral Fortitude"] = { 16177, 16236, 16237 },   -- shaman talent proc
+    ["Divine Aegis"] = { 47753 },
+    ["Grace"] = { 47930 },
+}
+
+-- IDs learned in play: when Lifeline sees a buff whose name matches an
+-- indicator but whose ID it didn't know (out of combat, where names can be
+-- read), it remembers the ID for every character and rebuilds the icons.
+local function Learned()
+    local db = rawget(_G, "LifelineDB")
+    if type(db) ~= "table" then return {} end
+    db.learnedAuraIDs = db.learnedAuraIDs or {}
+    return db.learnedAuraIDs
+end
+
 function L:AC_SpellIDs(spell)
     local key = tostring(spell)
     local cached = idCache[key]
@@ -93,6 +114,8 @@ function L:AC_SpellIDs(spell)
         local id = SpellID(n)
         if id then ids[id] = true end
         AddRanks(ids, n)
+        for _, extra in ipairs(L.AC_EXTRA_AURA_IDS[n] or {}) do ids[extra] = true end
+        for extra in pairs(Learned()[n] or {}) do ids[extra] = true end
     end
     for _ in pairs(ids) do any = true break end
     idCache[key] = any and ids or false
@@ -653,6 +676,80 @@ end
 function L:AC_HandlesIndicator(b, idx)
     return b.ac and b.ac.inds and b.ac.inds.handled and b.ac.inds.handled[idx] or false
 end
+
+------------------------------------------------------------------------
+-- Learning buff IDs by name
+------------------------------------------------------------------------
+local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+local function WantedNames()
+    local want = {}
+    for _, ind in ipairs((L.cdb and L.cdb.indicators) or {}) do
+        if ind.spell and ind.spell ~= "" then
+            for _, n in ipairs(L:Ind_Family(L:Ind_SpellName(ind.spell))) do want[n] = ind.spell end
+        end
+    end
+    return want
+end
+
+function L:AC_LearnFrom(unit)
+    if InCombatLockdown() or not GetAuraDataByIndex or not L:AC_Available() then return end
+    local want = WantedNames()
+    if not next(want) then return end
+    local changed
+    for i = 1, 40 do
+        local ok, a = pcall(GetAuraDataByIndex, unit, i, "HELPFUL")
+        if not ok or not a then break end
+        local name, id = L.Readable(a.name), tonumber(L.Readable(a.spellId))
+        if type(name) == "string" and id and want[name] then
+            local ids = L:AC_SpellIDs(want[name])
+            if not (ids and ids[id]) then
+                local learned = Learned()
+                learned[name] = learned[name] or {}
+                learned[name][id] = true
+                wipe(idCache)
+                changed = true
+            end
+        end
+    end
+    -- the indicator slots are rebuilt with the new ID
+    if changed then L:Debounce("aclearn", 0.5, function() L:AC_RebuildIndicators() end) end
+end
+
+function L:AC_LearnedLines()
+    local out = {}
+    for name, ids in pairs(Learned()) do
+        local list = {}
+        for id in pairs(ids) do list[#list + 1] = tostring(id) end
+        table.sort(list)
+        out[#out + 1] = name .. " " .. table.concat(list, ", ")
+    end
+    table.sort(out)
+    return out
+end
+
+-- rebuild every frame's indicator icons (new IDs; out of combat)
+function L:AC_RebuildIndicators()
+    if InCombatLockdown() then
+        L:RunAfterCombat("acrebuild", function() L:AC_RebuildIndicators() end)
+        return
+    end
+    for _, b in ipairs(L.buttons) do
+        if b.ac and b.ac.inds then b.ac.inds.signature = nil end
+    end
+    L:AC_RefreshAll()
+end
+
+local learnQueue = {}
+L:On("UNIT_AURA", function(_, unit)
+    if InCombatLockdown() or type(unit) ~= "string" or learnQueue[unit] then return end
+    -- only your group (not nameplates, target, pets)
+    if not (unit == "player" or unit:match("^party%d") or unit:match("^raid%d")) then return end
+    learnQueue[unit] = true
+    C_Timer.After(0.3, function()
+        learnQueue[unit] = nil
+        L:AC_LearnFrom(unit)
+    end)
+end)
 
 ------------------------------------------------------------------------
 -- Hooks

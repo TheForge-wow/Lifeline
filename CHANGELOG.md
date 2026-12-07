@@ -1,5 +1,11 @@
 # Lifeline
 
+## v1.2.7 - Prayer of Mending and summon icon fixes
+
+- Fixed Prayer of Mending not showing as a buff indicator. Buff indicators now also learn a buff's ID by its name, so buffs WoW Forever gives an unusual ID still show (Inspiration, Ancestral Fortitude, Divine Aegis and Grace work as indicators too)
+- Fixed the summon icon (blue swirl) staying on a frame after a summon was accepted, declined or never happened. It now only shows while a summon is waiting
+- /ll debug now shows your summon status and the buff IDs Lifeline has learned
+
 ## v1.2.6 - Keyboard keys and MMO mice in Click-Casting
 
 ### Click-Casting tabs

@@ -248,6 +248,14 @@ function L:Debug_Collect(P)
         P("layout changed from outside:", r.foreign)
         if r.stack then for line in r.stack:gmatch("[^\n]+") do P("  ", line) end end
     end
+    do
+        local cis = rawget(_G, "C_IncomingSummon")
+        local has = cis and cis.HasIncomingSummon and L.SafeBool(cis.HasIncomingSummon, "player")
+        P(("summon (you): status %s | has summon %s | icon shown %s (0 none, 1 waiting, 2 accepted, 3 declined)"):format(
+            tostring(L:SummonStatus("player")), tostring(has), tostring(L:SummonPending("player"))))
+    end
+    local learned = L.AC_LearnedLines and L:AC_LearnedLines() or {}
+    P("buff IDs learned by name:", #learned > 0 and table.concat(learned, " | ") or "none yet")
     local b
     for _, x in ipairs(L.buttons) do
         if not x.fake and x.unit and x:IsVisible() and L.SafeBool(UnitIsUnit, x.unit, "player") then b = x break end

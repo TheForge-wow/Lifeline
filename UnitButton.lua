@@ -825,11 +825,44 @@ function L:Button_UpdateIcons(b)
         b.center:Show()
         return
     end
-    if db.showResurrect and C_IncomingSummon and C_IncomingSummon.HasIncomingSummon
-        and L.SafeBool(C_IncomingSummon.HasIncomingSummon, unit) then
+    if db.showResurrect and L:SummonPending(unit, b) then
         b.center:SetAtlas("Raid-Icon-SummonPending")
         b.center:Show()
     end
+end
+
+-- Incoming summon. "Has a summon" stays true after it's accepted or declined
+-- (and on WoW Forever it can get stuck), so only a *pending* summon counts,
+-- and never for longer than a summon lasts (2 minutes).
+local SUMMON_PENDING = (Enum and Enum.SummonStatus and Enum.SummonStatus.Pending) or 1
+local SUMMON_MAX = 125
+function L:SummonStatus(unit)
+    local cis = rawget(_G, "C_IncomingSummon")
+    if type(cis) ~= "table" or not unit then return nil end
+    if cis.IncomingSummonStatus then
+        local ok, st = pcall(cis.IncomingSummonStatus, unit)
+        return ok and tonumber(Readable(st)) or nil
+    end
+    if cis.HasIncomingSummon then return L.SafeBool(cis.HasIncomingSummon, unit) and SUMMON_PENDING or 0 end
+end
+
+L.summonSeen = L.summonSeen or {}   -- GUID -> when the pending summon was first seen
+function L:SummonPending(unit, b)
+    local guid = Readable(UnitGUID and UnitGUID(unit))
+    if L:SummonStatus(unit) ~= SUMMON_PENDING then
+        if guid then L.summonSeen[guid] = nil end
+        return false
+    end
+    if not guid then return true end
+    local now = GetTime()
+    local first = L.summonSeen[guid]
+    if not first then
+        first = now
+        L.summonSeen[guid] = now
+        -- check again once it would have run out
+        C_Timer.After(SUMMON_MAX + 1, function() if b and b.unit then L:Button_UpdateIcons(b) end end)
+    end
+    return now - first <= SUMMON_MAX
 end
 
 function L:Button_UpdateTarget(b)
