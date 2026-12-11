@@ -170,6 +170,26 @@ local function BuildClickCast(keysPage)
         dd:SetHeight(22)
         dd.label:Hide()
         dd:SetPoint("LEFT", 112, 0)
+        -- Target: only a plain mouse click reaches far-away players (ClickCast.lua)
+        do
+            local ddb = dd:GetChildren()
+            if ddb and ddb.HookScript then
+                ddb:HookScript("OnEnter", function(self)
+                    local b = row.btn and bind()
+                    if not (b and b.type == "target") then return end
+                    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                    if modSel == "" and not row.btn.wheel then
+                        GameTooltip:AddLine("Target: works at any distance", C.accent[1], C.accent[2], C.accent[3])
+                        GameTooltip:AddLine("A normal click targets like Blizzard's frames: even players far away or in another zone, for example to summon them.", nil, nil, nil, true)
+                    else
+                        GameTooltip:AddLine("Target: nearby players only", 1, 0.82, 0)
+                        GameTooltip:AddLine("Shift, Ctrl and Alt clicks, the mouse wheel and keys can only target players near you. To target someone far away or in another zone (for example to summon them), use a normal click with no modifier.", nil, nil, nil, true)
+                    end
+                    GameTooltip:Show()
+                end)
+                ddb:HookScript("OnLeave", function() GameTooltip:Hide() end)
+            end
+        end
 
         -- grayed-out stand-in for combinations the game never receives
         local blocked = CreateFrame("Frame", nil, row)
@@ -251,6 +271,7 @@ local function BuildClickCast(keysPage)
                 GameTooltip:AddLine("Auto target: off", 0.6, 0.6, 0.6)
             end
             GameTooltip:AddLine("When on, this binding also makes the player your target as it casts. Your old target is replaced. Click to switch.", nil, nil, nil, true)
+            GameTooltip:AddLine("Only targets players near you. To target someone far away (for example to summon them), use a normal click set to Target unit.", 0.6, 0.6, 0.6, true)
             GameTooltip:Show()
         end)
         tgt:HookScript("OnLeave", function() GameTooltip:Hide() end)

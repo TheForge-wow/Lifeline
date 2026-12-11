@@ -320,6 +320,11 @@ L.CliqueOwnsClicks = CliqueOwnsClicks
 -- Targeting and focus go through a tiny macro instead of the game's built-in
 -- "target"/"focus" actions: on WoW Forever the built-in ones are dropped when
 -- a modifier is held (Shift + click did nothing). VuhDo does the same.
+-- The macro can only target players the game has loaded near you, though, so
+-- a plain click (no modifier) set to Target uses the built-in action again:
+-- like Blizzard's frames it works at any distance or in another zone (to
+-- summon someone, say). The game picks "type1" for a plain click and
+-- "*type1" for Shift/Ctrl/Alt, so both can be set at once.
 local TARGET_MACRO = "/target [@mouseover]"
 local FOCUS_MACRO = "/focus [@mouseover]"
 
@@ -331,6 +336,7 @@ local function BuildAttributes(wheelMode)
     if not wheelMode then
         add("*type1", "macro")
         add("*macrotext1", TARGET_MACRO)
+        add("type1", "target")
         add("*type2", "togglemenu")
     end
 
@@ -364,6 +370,8 @@ local function BuildAttributes(wheelMode)
                 end
                 if bind.type == "none" then
                     add(p .. "type" .. n, "")
+                elseif bind.type == "target" and p == "" and not btn.wheel then
+                    add(p .. "type" .. n, "target")   -- plain click: any distance
                 elseif bind.type == "target" then
                     add(p .. "type" .. n, "macro")
                     add(p .. "macrotext" .. n, TARGET_MACRO)
