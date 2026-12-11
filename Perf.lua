@@ -47,21 +47,42 @@ if type(clock) ~= "function" then
 end
 
 -- t0 = L.PerfT() ... L.PerfAdd("name", t0): time one piece of work (no-op when off)
+-- memory at the start of each timed piece of work, so each row also shows
+-- how much memory (garbage) that work created
+-- (a small stack, not a table keyed by time, so the measuring itself
+-- creates no garbage inside the work it measures)
+local stT, stM, depth = {}, {}, 0
+local memAt = stT   -- (wiped on start)
 function L.PerfT()
-    if perf.on then return clock() end
+    if perf.on then
+        local t = clock()
+        depth = depth + 1
+        stT[depth], stM[depth] = t, collectgarbage("count")
+        return t
+    end
 end
 
 function L.PerfAdd(key, t0)
     if not t0 then return end
     local dt = clock() - t0
+    -- find this timer on the stack (normally the top one)
+    local m0
+    for d = depth, 1, -1 do
+        if stT[d] == t0 then m0 = stM[d] depth = d - 1 break end
+    end
     local e = perf.data[key]
     if not e then
-        e = { calls = 0, total = 0, max = 0 }
+        e = { calls = 0, total = 0, max = 0, kb = 0 }
         perf.data[key] = e
     end
     e.calls = e.calls + 1
     e.total = e.total + dt
     if dt > e.max then e.max = dt end
+    -- (a cleanup during the work can make this negative: those are skipped)
+    if m0 then
+        local dm = collectgarbage("count") - m0
+        if dm > 0 then e.kb = e.kb + dm end
+    end
 end
 
 local fpsTicker
@@ -77,6 +98,7 @@ end
 
 function L:Perf_Start()
     wipe(perf.data)
+    wipe(stT) wipe(stM) depth = 0
     perf.started = GetTime()
     perf.fpsSum, perf.fpsN, perf.fpsMin = 0, 0, nil
     perf.inCombatSecs = 0
@@ -117,9 +139,11 @@ function L:Perf_Report()
 
     P(("Lifeline %s performance report"):format(tostring(L.version)))
     local visible = 0
-    for _, b in ipairs(L.buttons or {}) do if not b.fake and b.unit and b:IsVisible() then visible = visible + 1 end end
+    for _, b in ipairs(L.buttons or {}) do if not b.fake and not b.isStress and b.unit and b:IsVisible() then visible = visible + 1 end end
+    for _, b in ipairs((L.stress and L.stress.frames) or {}) do if b:IsVisible() then visible = visible + 1 end end
     P(("recorded %.0f s (%d s in combat) | group of %d | %s | %d frames showing"):format(secs, perf.inCombatSecs or 0,
         (rawget(_G, "GetNumGroupMembers") and GetNumGroupMembers()) or 0, (rawget(_G, "IsInRaid") and IsInRaid()) and "raid" or "party", visible))
+    if L.Stress_Line and L:Stress_Line() then P(L:Stress_Line()) end
     if perf.fpsN > 0 then
         P(("frame rate: %.0f average, %.0f lowest"):format(perf.fpsSum / perf.fpsN, perf.fpsMin or 0))
     end
@@ -135,23 +159,30 @@ function L:Perf_Report()
         Yes(db.castBar and db.castBar.enabled), Yes(db.incoming and db.incoming.enabled),
         Yes(db.pets and db.pets.enabled), Yes(db.tanks and db.tanks.enabled), nInd, nSnd, Yes(db.auraSwipe ~= false)))
 
-    local rows, total = {}, 0
+    local rows, total, totalKB = {}, 0, 0
     for k, e in pairs(perf.data) do
         rows[#rows + 1] = { k = k, e = e }
-        total = total + e.total
+        -- indented rows are parts of another row: not counted twice
+        if k:sub(1, 2) ~= "  " then
+            total = total + e.total
+            totalKB = totalKB + (e.kb or 0)
+        end
     end
     table.sort(rows, function(a, b) return a.e.total > b.e.total end)
     P(("Lifeline total: %.1f ms over %.0f s = %.2f ms per second (%.2f%% of each second)"):format(
         total, secs, total / secs, total / secs / 10))
+    P(("memory created by the work below: %.0f KB = %.1f KB per second"):format(totalKB, totalKB / secs))
     P("")
-    P("work | times run | per second | total ms | average ms | slowest ms | share")
+    P("work | times run | per second | total ms | average ms | slowest ms | share | KB created | KB per second")
     for i, r in ipairs(rows) do
-        if i > 25 then P(("... and %d more"):format(#rows - 25)) break end
+        if i > 35 then P(("... and %d more"):format(#rows - 35)) break end
         local e = r.e
-        P(("%s | %d | %.1f | %.1f | %.3f | %.2f | %.0f%%"):format(r.k, e.calls, e.calls / secs, e.total,
-            e.total / e.calls, e.max, total > 0 and e.total / total * 100 or 0))
+        P(("%s | %d | %.1f | %.1f | %.3f | %.2f | %.0f%% | %.0f | %.1f"):format(r.k, e.calls, e.calls / secs, e.total,
+            e.total / e.calls, e.max, total > 0 and e.total / total * 100 or 0, e.kb or 0, (e.kb or 0) / secs))
     end
     if #rows == 0 then P("(nothing recorded)") end
+    P("")
+    P("(indented rows are parts of a bigger row: buff update parts are inside frames: UNIT_AURA, stress parts inside the simulated raid events)")
 
     local text = table.concat(lines, "\n")
     if L.DebugWindow_Show then L:DebugWindow_Show(text) else for _, l in ipairs(lines) do print(l) end end

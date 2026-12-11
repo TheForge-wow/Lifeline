@@ -525,11 +525,38 @@ function L:AC_DrawsDispel(b)
     return (L.db.dispelHighlight and b.ac and b.ac.dispel and not b.ac.dispel.empty) and true or false
 end
 
+-- Unhook a container the way VuhDo does: only change what differs, then put
+-- it in "run once" mode so the game stops doing ongoing work for it.
+local RUN_ONCE = Enum and Enum.OnUpdateMode and Enum.OnUpdateMode.RunOnce
+local function Sleep(x)
+    if L.acLegacy then   -- stress test: the 1.2.8 way, for comparison
+        pcall(x.SetUnit, x, "none") pcall(x.SetEnabled, x, false) pcall(x.SetShown, x, false)
+        return
+    end
+    local okE, en = pcall(x.IsEnabled, x)
+    if not okE or en then pcall(x.SetEnabled, x, false) end
+    if x:IsShown() then pcall(x.Hide, x) end
+    local okU, cur = pcall(x.GetUnit, x)
+    if not okU or cur ~= "none" then pcall(x.SetUnit, x, "none") end
+    if RUN_ONCE and x.SetOnUpdateMode then pcall(x.SetOnUpdateMode, x, RUN_ONCE) end
+end
+
+-- hook a container to a player; returns true if anything changed
+local function Wake(x, unit)
+    local changed = false
+    local okU, cur = pcall(x.GetUnit, x)
+    if not okU or cur ~= unit then pcall(x.SetUnit, x, unit) changed = true end
+    local okE, en = pcall(x.IsEnabled, x)
+    if not okE or not en then pcall(x.SetEnabled, x, true) changed = true end
+    if not x:IsShown() then pcall(x.Show, x) changed = true end
+    return changed
+end
+
+-- a replaced container: put to sleep and detach from the frame for good
 local function Retire(c)
     if not c then return end
-    pcall(c.SetUnit, c, "none")
-    pcall(c.SetEnabled, c, false)
-    pcall(c.Hide, c)
+    Sleep(c)
+    pcall(c.SetParent, c, nil)
     for _, sub in ipairs(c.subs or {}) do Retire(sub) end
 end
 
@@ -667,21 +694,33 @@ function L:AC_Apply(b)
 end
 
 -- point the containers at the button's current unit (safe in combat)
-function L:AC_SetUnit(b)
+local AC_KEYS = { "buffs", "debuffs", "inds", "big", "dispel", "status" }
+local function BindOne(x, show, unit, force)
+    if not show then Sleep(x) return end
+    if L.acLegacy then   -- stress test: the 1.2.8 way, for comparison
+        pcall(x.SetUnit, x, unit) pcall(x.SetEnabled, x, true) pcall(x.SetShown, x, true)
+        if x.UpdateAllAuras then pcall(x.UpdateAllAuras, x) end
+        return
+    end
+    -- only recheck the player's auras when something changed (or asked to)
+    if (Wake(x, unit) or force) and x.UpdateAllAuras then pcall(x.UpdateAllAuras, x) end
+end
+
+-- point a frame's containers at its player. Only what differs is changed;
+-- force = also recheck all auras (after a loading screen)
+function L:AC_SetUnit(b, force)
     local ac = b.ac
     if not ac then return end
     local unit = b.unit
-    for _, key in ipairs({ "buffs", "debuffs", "inds", "big", "dispel", "status" }) do
-        local c = ac[key]
+    if b.__stressNoAC then unit = nil end   -- stress test: containers switched off
+    for k = 1, #AC_KEYS do
+        local c = ac[AC_KEYS[k]]
         if c then
             local show = unit ~= nil and (c.wanted ~= false)
-            local all = { c }
-            for _, sub in ipairs(c.subs or {}) do all[#all + 1] = sub end
-            for _, x in ipairs(all) do
-                pcall(x.SetUnit, x, show and unit or "none")
-                pcall(x.SetEnabled, x, show)
-                pcall(x.SetShown, x, show)
-                if show and x.UpdateAllAuras then pcall(x.UpdateAllAuras, x) end
+            BindOne(c, show, unit, force)
+            local subs = c.subs
+            if subs then
+                for i = 1, #subs do BindOne(subs[i], show, unit, force) end
             end
         end
     end
@@ -721,7 +760,7 @@ local function WantedNames()
 end
 
 function L:AC_LearnFrom(unit)
-    if InCombatLockdown() or not GetAuraDataByIndex or not L:AC_Available() then return end
+    if L.AurasHidden() or not GetAuraDataByIndex or not L:AC_Available() then return end
     local want = WantedNames()
     if not next(want) then return end
     local changed
@@ -772,7 +811,7 @@ end
 
 local learnQueue, nextLearn = {}, {}
 L:On("UNIT_AURA", function(_, unit)
-    if InCombatLockdown() or type(unit) ~= "string" or learnQueue[unit] then return end
+    if L.AurasHidden() or type(unit) ~= "string" or learnQueue[unit] then return end
     -- each player at most every 8 seconds: once IDs are learned there's little left to find
     if nextLearn[unit] and GetTime() < nextLearn[unit] then return end
     -- only your group (not nameplates, target, pets)
@@ -805,22 +844,27 @@ end)
 -- After a loading screen, a group change or a fight, point every frame's
 -- aura icons at its player again, in case the game lost track of them
 -- (or a change during combat didn't go through).
+local repointForce = false
 local function Repoint()
     if InCombatLockdown() then
         L:RunAfterCombat("acrepoint", Repoint)
         return
     end
+    local force = repointForce
+    repointForce = false
     local t0 = L.PerfT()
     for _, b in ipairs(L.buttons) do
-        if b.ac and not b.fake then L:AC_SetUnit(b) end
+        if b.ac and not b.fake then L:AC_SetUnit(b, force) end
     end
-    if t0 then L.PerfAdd("re-pointing buff icons", t0) end
+    if t0 then L.PerfAdd(force and "re-pointing buff icons (loading screen)" or "re-pointing buff icons", t0) end
 end
 -- (group changes call this from the frames' own refresh, once per burst)
 function L:AC_RepointAll() Repoint() end
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
     L:On(e, function()
         if not L.db then return end
+        -- a loading screen can reset the game's side: recheck everything then
+        if e == "PLAYER_ENTERING_WORLD" then repointForce = true end
         L:Debounce("acrepoint", 0.5, Repoint)
     end)
 end

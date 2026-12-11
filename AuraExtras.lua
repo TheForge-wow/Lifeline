@@ -105,7 +105,7 @@ end
 local learnQueued
 local function LearnFrom(unit)
     local db = L.db
-    if not db or InCombatLockdown() then return end
+    if not db or L.AurasHidden() then return end
     local anyList = false
     for _, key in ipairs(L.DEBUFF_LISTS) do
         if #(db[key] or {}) > 0 then anyList = true break end
@@ -310,7 +310,11 @@ end
 ------------------------------------------------------------------------
 hooksecurefunc(L, "Button_Init", function(_, b) L:BigDebuff_Style(b) end)
 hooksecurefunc(L, "Button_ApplyStyle", function(_, b) if b.bigDebuff then L:BigDebuff_Style(b) end end)
-hooksecurefunc(L, "Button_UpdateAuras", function(_, b) L:BigDebuff_Update(b) end)
+hooksecurefunc(L, "Button_UpdateAuras", function(_, b)
+    local t0 = L.PerfT()
+    L:BigDebuff_Update(b)
+    if t0 then L.PerfAdd("  buff update: big middle icon", t0) end
+end)
 
 ------------------------------------------------------------------------
 -- Debuff IDs on you (for /ll debug): helps find the right ID for the
@@ -363,6 +367,10 @@ function L:Debug_SeenDebuffs() return seenLog end
 do
     local f = CreateFrame("Frame")
     if f.RegisterUnitEvent then f:RegisterUnitEvent("UNIT_AURA", "player") end
-    f:SetScript("OnEvent", function() pcall(RecordSeen) end)
+    f:SetScript("OnEvent", function()
+        local t0 = L.PerfT()
+        pcall(RecordSeen)
+        if t0 then L.PerfAdd("debug log: debuffs on you", t0) end
+    end)
 end
 

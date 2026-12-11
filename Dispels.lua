@@ -159,7 +159,7 @@ end
 local DISPEL_FILTERS = { "HARMFUL|RAID_PLAYER_DISPELLABLE", "HARMFUL|RAID" }
 local dispelFilter
 local function FindDispellable(unit)
-    if not GetAuraDataByIndex then return nil end
+    if not GetAuraDataByIndex or L.pretendCombat then return nil end
     if not dispelFilter then
         for _, f in ipairs(DISPEL_FILTERS) do
             if pcall(GetAuraDataByIndex, unit, 1, f) then dispelFilter = f break end

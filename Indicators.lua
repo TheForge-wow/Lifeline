@@ -94,7 +94,8 @@ end
 -- "buffs you cast" row skips these so they only appear where you put them
 -- cached; rebuilt when L:Refresh() runs or the indicator list itself changes
 local excludeCache, cacheList, cacheLen = nil, nil, -1
-function L:Ind_InvalidateCache() cacheList, cacheLen = nil, -1 end
+local posCache, posList, posLen   -- L:Ind_Positions(), worked out once per settings change
+function L:Ind_InvalidateCache() cacheList, cacheLen = nil, -1 posCache = nil end
 
 function L:Ind_Exclude()
     local list = L.cdb and L.cdb.indicators
@@ -116,6 +117,7 @@ end
 
 -- returns aura (or nil), known (false if the game wouldn't tell us)
 local function FindAura(unit, name, filter)
+    if L.pretendCombat then return nil, false end
     if GetBySpellName then
         local ok, aura = pcall(GetBySpellName, unit, name, filter)
         if ok then return aura, true end
@@ -158,8 +160,18 @@ local GROW = {   -- direction icons sharing a spot spread out in
 -- so they never land on top of each other. Also tells the buff / debuff rows
 -- how much room the indicators take in their corner.
 -- returns { [idx] = { point, anchor, x, y, size }, reserve = { [anchor] = width } }
+-- Where each indicator sits. Kept until settings change (L:Refresh clears
+-- it): building it made new tables on every buff update of every frame,
+-- which was most of Lifeline's throwaway memory in a raid.
 function L:Ind_Positions()
     local list = (L.cdb and L.cdb.indicators) or {}
+    if posCache and posList == list and posLen == #list then return posCache end
+    posCache = L:Ind_PositionsBuild(list)
+    posList, posLen = list, #list
+    return posCache
+end
+
+function L:Ind_PositionsBuild(list)
     local perSpot, out = {}, { reserve = {} }
     for i, ind in ipairs(list) do
         if ind.spell and ind.spell ~= "" then
@@ -261,11 +273,32 @@ function L:Button_UpdateIndicators(b)
     if list and #list > 0 then
         local unit = b.unit
         local skipMissing = false
+        local canVerify   -- worked out the first time a reminder needs it
+        -- Reminders are re-checked at most once a second per frame: between
+        -- pulls a big raid rebuffing changes auras many times a second, and
+        -- every check asks the game for new tables. In between, the last
+        -- answer is reused, and a re-check is queued so it always settles on
+        -- the right state.
+        local now = GetTime()
+        local recheck = b.fake or not b.__remindAt or (now - b.__remindAt) >= 1
+        if recheck then
+            b.__remindAt = now
+            b.__remind = b.__remind or {}
+        elseif not b.__remindQueued then
+            b.__remindQueued = true
+            C_Timer.After(1 - (now - b.__remindAt) + 0.05, function()
+                b.__remindQueued = nil
+                b.__remindAt = nil   -- the queued check always looks again
+                if b.unit and b:IsVisible() then L:Button_UpdateIndicators(b) end
+            end)
+        end
         if not b.fake then
             if not unit then return end
+            local tD = L.PerfT()
             -- don't nag about missing buffs on dead / offline players
             skipMissing = L.SafeBool(UnitIsDeadOrGhost, unit) or (L.SafeBool(UnitIsConnected, unit) == false)
                 or L.IsPetUnit(unit)   -- no rebuff nagging for pets
+            if tD then L.PerfAdd("    indicators: dead / offline check", tD) end
         end
 
         for idx, ind in ipairs(list) do
@@ -289,20 +322,54 @@ function L:Button_UpdateIndicators(b)
                     -- keeps working in combat; nothing to do here
                     visible = false
                 else
-                    local name = L:Ind_SpellName(ind.spell)
-                    local filter = (ind.mode == "MINE" or ind.mode == "MISSING_MINE") and "HELPFUL|PLAYER" or "HELPFUL"
-                    -- any member of the buff family counts
+                    -- A reminder that can't show right now (in combat, dead, offline, pet)
+                    -- skips the lookup: on WoW Forever every lookup hands back a new
+                    -- table even in combat, and in a raid that was most of
+                    -- Lifeline's garbage. Whether auras can be checked is asked once
+                    -- per frame update, not once per indicator.
+                    local lookup = true
+                    local reuse = false
+                    if missingMode and not recheck then
+                        -- checked less than a second ago: reuse that answer
+                        lookup, reuse = false, true
+                    elseif missingMode then
+                        if canVerify == nil then
+                            local tV = L.PerfT()
+                            canVerify = (not skipMissing) and L.Ind_CanVerifyMissing(unit) or false
+                            if tV then L.PerfAdd("    indicators: can-buffs-be-checked test", tV) end
+                        end
+                        lookup = canVerify
+                    end
                     local aura, known = nil, true
-                    for _, n in ipairs(L:Ind_Family(name)) do
-                        local a, k = FindAura(unit, n, filter)
-                        if a then aura, known = a, true break end
-                        if not k then known = false end
+                    local tL = lookup and L.PerfT()
+                    if lookup then
+                        local name = L:Ind_SpellName(ind.spell)
+                        local filter = (ind.mode == "MINE" or ind.mode == "MISSING_MINE") and "HELPFUL|PLAYER" or "HELPFUL"
+                        -- any member of the buff family counts
+                        for _, n in ipairs(L:Ind_Family(name)) do
+                            local a, k = FindAura(unit, n, filter)
+                            if a then aura, known = a, true break end
+                            if not k then known = false end
+                        end
+                    end
+                    if tL then
+                        L.PerfAdd(InCombatLockdown() and "    indicators: buff lookups in combat (" .. (missingMode and "reminders" or "active") .. ")"
+                            or "    indicators: buff lookups out of combat (" .. (missingMode and "reminders" or "active") .. ")", tL)
                     end
                     if missingMode then
-                        if not aura and known and not skipMissing and L.Ind_CanVerifyMissing(unit) then
+                        local show
+                        if reuse then
+                            show = b.__remind and b.__remind[idx] or false
+                        else
+                            show = (lookup and not aura and known) and true or false
+                            if b.__remind then b.__remind[idx] = show end
+                        end
+                        if show then
                             visible = true
+                            local tS = L.PerfT()
                             ShowStatic(ic, ind.spell)
                             ic.tex:SetDesaturated(true)   -- grayed = "you need to put this up"
+                            if tS then L.PerfAdd("    indicators: drawing reminder icons", tS) end
                         end
                     elseif aura then
                         visible = true
@@ -320,7 +387,9 @@ function L:Button_UpdateIndicators(b)
                 used = idx
             end
         end
+        local tY = L.PerfT()
         Layout(b, nShown)
+        if tY then L.PerfAdd("    indicators: placing icons", tY) end
     end
 
     -- hide icons left over from removed indicators
@@ -337,13 +406,19 @@ local DRINK_BUFFS = { "Drink", "Food & Drink", "Refreshment", "Enriched Drink" }
 -- Can we trust a "not found" right now? In combat (and in restricted
 -- content) the game hides aura details from addons, and lookups come back
 -- empty even when the buff is there - so a missing icon would be a lie.
+-- (whether names are hidden applies to everyone at once, so the game is
+-- asked at most once a second, not for every frame: each ask makes a table)
+local verifyAt, verifyOK
 local function CanVerifyMissing(unit)
-    if InCombatLockdown() then return false end
+    if L.AurasHidden() then return false end
     if not GetAuraDataByIndex then return false end
-    local ok, a = pcall(GetAuraDataByIndex, unit, 1, "HELPFUL")
+    local now = GetTime()
+    if verifyAt and now - verifyAt < 1 then return verifyOK end
+    local ok, a = pcall(GetAuraDataByIndex, "player", 1, "HELPFUL")
     if not ok then return false end
-    if a and L.IsSecret(a.name) then return false end   -- aura names are hidden
-    return true
+    verifyAt = now
+    verifyOK = not (a and L.IsSecret(a.name))   -- aura names are hidden
+    return verifyOK
 end
 L.Ind_CanVerifyMissing = CanVerifyMissing
 
@@ -383,8 +458,14 @@ function L:Button_UpdateDrinking(b)
     if L.db.showDrinking then
         if b.fake then
             show = (b.fake.index == 4 or b.fake.index == 12)
-        elseif b.unit and not L.SafeBool(UnitIsDeadOrGhost, b.unit) then
-            show = IsDrinking(b.unit)
+        elseif b.unit and not L.AurasHidden() and not L.SafeBool(UnitIsDeadOrGhost, b.unit) then
+            -- (nobody drinks in combat: no lookups then; otherwise once a second)
+            local now = GetTime()
+            if not b.__drinkAt or now - b.__drinkAt >= 1 then
+                b.__drinkAt = now
+                b.__drinkShow = IsDrinking(b.unit)
+            end
+            show = b.__drinkShow
         end
     end
     -- name + health text sit a little higher while the banner is up
@@ -405,8 +486,12 @@ end
 
 hooksecurefunc(L, "Button_UpdateAuras", function(_, b)
     if b.overlay then
+        local t0 = L.PerfT()
         L:Button_UpdateIndicators(b)
+        if t0 then L.PerfAdd("  buff update: buff indicators", t0) end
+        t0 = L.PerfT()
         L:Button_UpdateDrinking(b)
+        if t0 then L.PerfAdd("  buff update: drinking banner", t0) end
     end
 end)
 
@@ -418,3 +503,11 @@ local function RefreshAllIndicators()
 end
 L:On("PLAYER_REGEN_DISABLED", RefreshAllIndicators)
 L:On("PLAYER_REGEN_ENABLED", RefreshAllIndicators)
+
+-- a frame that changes player (or settings that change) must not reuse the
+-- last player's reminder or drinking answers
+local function ForgetChecks(b) b.__remindAt, b.__drinkAt = nil, nil end
+hooksecurefunc(L, "Button_SetUnit", function(_, b) ForgetChecks(b) end)
+hooksecurefunc(L, "Buttons_RefreshAll", function()
+    for _, b in ipairs(L.buttons) do ForgetChecks(b) end
+end)

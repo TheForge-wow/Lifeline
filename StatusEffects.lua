@@ -132,7 +132,7 @@ end
 
 -- which banner (most important first) and whether to show the SOULSTONE tag
 local function ScanUnit(unit)
-    if not GetAuraDataByIndex or InCombatLockdown() then return nil, false end
+    if not GetAuraDataByIndex or L.AurasHidden() then return nil, false end
     local banner
     for _, kind in ipairs({ "ICEBLOCK", "CC" }) do
         if Has(unit, L:Status_IDs(kind), L.STATUS_FILTER[kind], L.STATUS_BYFILTER[kind]) then banner = kind break end
@@ -171,5 +171,9 @@ function L:Button_UpdateStatus(b)
 end
 
 hooksecurefunc(L, "Button_UpdateAuras", function(_, b)
-    if b.overlay then L:Button_UpdateStatus(b) end
+    if b.overlay then
+        local t0 = L.PerfT()
+        L:Button_UpdateStatus(b)
+        if t0 then L.PerfAdd("  buff update: status banners (CC'D...)", t0) end
+    end
 end)

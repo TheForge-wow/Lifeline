@@ -936,7 +936,7 @@ L.SetAuraIcon = SetAuraIcon
 -- as buff indicators, so they don't also show up in the generic buff row)
 local function ScanInto(unit, filter, icons, max, exclude)
     local shown = 0
-    if GetAuraDataByIndex then
+    if GetAuraDataByIndex and not L.pretendCombat then
         for i = 1, 40 do
             if shown >= max then break end
             local ok, aura = pcall(GetAuraDataByIndex, unit, i, filter)
@@ -981,7 +981,9 @@ function L:Button_UpdateAuras(b)
         else for _, ic in ipairs(b.buffs) do ic:Hide() end end
     end
 
+    local t0 = L.PerfT()
     L:Dispel_Update(b)
+    if t0 then L.PerfAdd("  buff update: dispel highlight", t0) end
 end
 
 ------------------------------------------------------------------------

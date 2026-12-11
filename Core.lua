@@ -4,10 +4,14 @@
 ]]
 
 local ADDON, L = ...
+
+-- Can Lifeline read auras right now? Not in combat (the game hides them), and
+-- not while the stress test's "Pretend combat" switch is on.
+function L.AurasHidden() return InCombatLockdown() or L.pretendCombat == true end
 _G.Lifeline = L
 
 L.name    = "Lifeline"
-L.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "1.2.8"
+L.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "1.2.9"
 L.discord = "https://discord.gg/yskDeZjQj7"
 
 ------------------------------------------------------------------------
@@ -455,6 +459,8 @@ SlashCmdList.LIFELINE = function(msg)
         if L.Debug_Report then L:Debug_Report() end
     elseif msg == "perf" then
         if L.Perf_Toggle then L:Perf_Toggle() end
+    elseif msg == "stress" or msg:match("^stress%s") then
+        if L.Stress_Toggle then L:Stress_Toggle(msg:match("^stress%s+(%S+)")) end
     elseif msg == "news" or msg == "whatsnew" or msg == "changes" then
         if L.WhatsNew_Show then L:WhatsNew_Show() end
     elseif msg == "showcase" or msg == "test all" then
@@ -473,6 +479,7 @@ SlashCmdList.LIFELINE = function(msg)
         L:Print("/ll showcase - preview with every indicator switched on")
         L:Print("/ll news - what's new in this version")
         L:Print("/ll perf - record a performance report (type it again to see it)")
+        L:Print("/ll stress - stress test: 40 extra frames showing you, to test raid load solo")
         L:Print("/ll reset - reset frame position")
         L:Print("/ll minimap - toggle the minimap button")
     else
