@@ -37,8 +37,8 @@ end
 L.IND_MAX = 10
 -- debuff indicators (1.3.0): debuffs your spells leave behind, like Weakened Soul
 L.IND_DEBUFF_MODES = {
-    { value = "ANY",  text = "While it's on - from anyone" },
-    { value = "MINE", text = "While it's on - from me" },
+    { value = "ANY",  text = "Active - cast by anyone" },
+    { value = "MINE", text = "Active - cast by me" },
 }
 L.IND_DEBUFF_MAX = 6
 
