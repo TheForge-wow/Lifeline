@@ -35,16 +35,17 @@ for _, n in ipairs({ 10, 12, 14, 16, 18, 20, 22, 24, 28 }) do
     L.IND_SIZES[#L.IND_SIZES + 1] = { value = n, text = n .. " px" }
 end
 L.IND_MAX = 10
--- debuff indicators (1.3.0): debuffs your spells leave behind, like Weakened Soul
-L.IND_DEBUFF_MODES = {
-    { value = "ANY",  text = "Active - cast by anyone" },
-    { value = "MINE", text = "Active - cast by me" },
-}
-L.IND_DEBUFF_MAX = 6
+-- The debuff indicator: debuffs YOU cast on a player, like Weakened Soul
+-- from your own Power Word: Shield. WoW Forever ignores spell IDs and names
+-- for debuffs, so the game can't be asked for one debuff by name; it can be
+-- asked for "debuffs cast by me" though, and draws that in combat. One per
+-- list (more would all show the same thing).
+L.IND_DEBUFF_MAX = 1
+L.IND_DEBUFF_NAME = "My debuffs"
 
--- the aura filter an indicator looks in
 function L.IndFilter(ind)
-    local f = ind.debuff and "HARMFUL" or "HELPFUL"
+    if ind.debuff then return "HARMFUL|PLAYER" end
+    local f = "HELPFUL"
     if ind.mode == "MINE" or ind.mode == "MISSING_MINE" then f = f .. "|PLAYER" end
     return f
 end
@@ -108,7 +109,10 @@ end
 -- cached; rebuilt when L:Refresh() runs or the indicator list itself changes
 local excludeCache, cacheList, cacheLen = nil, nil, -1
 local posCache, posList, posLen   -- L:Ind_Positions(), worked out once per settings change
-function L:Ind_InvalidateCache() cacheList, cacheLen = nil, -1 posCache = nil end
+function L:Ind_InvalidateCache()
+    cacheList, cacheLen = nil, -1 posCache = nil
+    if L.Ind_DebuffEntry then L:Ind_DebuffEntry() end   -- at most one debuff indicator
+end
 
 function L:Ind_Exclude()
     local list = L:IndList()
@@ -330,6 +334,9 @@ function L:Button_UpdateIndicators(b)
                         ShowStatic(ic, ind.spell)
                         if missingMode then ic.tex:SetDesaturated(true) end
                     end
+                elseif ind.debuff then
+                    -- only the game can draw it (AuraContainers.lua)
+                    visible = false
                 elseif not missingMode and L:AC_HandlesIndicator(b, idx) then
                     -- drawn by the game's aura container (AuraContainers.lua), which
                     -- keeps working in combat; nothing to do here
@@ -524,3 +531,24 @@ hooksecurefunc(L, "Button_SetUnit", function(_, b) ForgetChecks(b) end)
 hooksecurefunc(L, "Buttons_RefreshAll", function()
     for _, b in ipairs(L.buttons) do ForgetChecks(b) end
 end)
+
+-- the list's debuff indicator (only one; older test builds allowed several)
+function L:Ind_DebuffEntry()
+    local list = L:IndList()
+    if not list then return nil end
+    local found
+    for i = #list, 1, -1 do
+        local ind = list[i]
+        if ind.debuff then
+            if found then table.remove(list, i) end
+            found = ind
+        end
+    end
+    -- keep the first one
+    for _, ind in ipairs(list) do
+        if ind.debuff then
+            ind.spell, ind.mode = L.IND_DEBUFF_NAME, "MINE"
+            return ind
+        end
+    end
+end

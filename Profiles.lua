@@ -220,7 +220,7 @@ local function SanitizeIndicators(src)
             out[#out + 1] = {
                 spell  = ind.spell:sub(1, 100),
                 anchor = anchors[ind.anchor] and ind.anchor or "TOPRIGHT",
-                mode   = modes[ind.mode] and (not debuff or ind.mode == "MINE" or ind.mode == "ANY") and ind.mode or "ANY",
+                mode   = debuff and "MINE" or (modes[ind.mode] and ind.mode or "MINE"),
                 size   = sizes[ind.size] and ind.size or 14,
                 debuff = debuff,
             }

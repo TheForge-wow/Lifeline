@@ -293,9 +293,14 @@ function L:Debug_Collect(P)
         local handled = L:AC_HandlesIndicator(b, i) and "game icon" or "Lifeline icon"
         local name = L:Ind_SpellName(ind.spell)
         local label = (tostring(name) ~= tostring(ind.spell)) and ("%s (%s)"):format(name, ind.spell) or tostring(ind.spell)
-        local aura = FindIndicatorAura(b.unit, ind)
+        local aura = (not ind.debuff) and FindIndicatorAura(b.unit, ind)
         local info
-        if ind.mode and ind.mode:find("^MISSING") then
+        if ind.debuff then
+            local ok, d = pcall(C_UnitAuras.GetAuraDataByIndex, b.unit, 1, "HARMFUL|PLAYER")
+            local nm = ok and d and L.Readable(d.name)
+            info = "debuffs you cast on them: " .. ((ok and d) and (type(nm) == "string" and nm or "one (name hidden)") or "none on you")
+                .. (L:AC_HandlesIndicator(b, i) and "" or " (the game can't draw it here)")
+        elseif ind.mode and ind.mode:find("^MISSING") then
             if aura then info = "buff is up (reminder hidden)"
             elseif InCombatLockdown() then info = "can't tell in combat (reminders hide in combat)"
             else info = "buff is missing (reminder shown)" end

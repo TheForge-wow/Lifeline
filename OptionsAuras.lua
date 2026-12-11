@@ -264,7 +264,45 @@ local function BuildIndicatorPage(debuffPage)
     refreshRows()
 end
 local function BuildBuffIndicators() BuildIndicatorPage(false) end
-local function BuildDebuffIndicators() BuildIndicatorPage(true) end
+-- Debuff Indicators: one switch ("debuffs I cast on them") with a spot and
+-- a size. WoW Forever ignores names and IDs on debuffs, so the game can't
+-- be asked for one debuff, only for the ones you cast (see Indicators.lua).
+local function BuildDebuffIndicators()
+    local p = NewPage("Debuff Indicators")
+    local function entry() return L:Ind_DebuffEntry() end
+    local function changed()
+        L:Refresh(false)
+        if L.AC_RefreshAll then L:AC_RefreshAll() end
+        L:Options_RefreshControls()
+    end
+    p:Head("Debuff indicator (this character)", nil)
+    Note(p, 1, "Shows the debuffs |cffffffffyou|r put on a player, without turning on the whole debuff row. For a priest that's |cffffffffWeakened Soul|r from your own Power Word: Shield; for a paladin, |cffffffffForbearance|r on players you protected. The game draws it, so it works in combat.", 560)
+    local on = L.Check(p, "Show debuffs I cast on them",
+        function() return entry() ~= nil end,
+        function(v)
+            local list = L:IndList()
+            if v and not entry() then
+                table.insert(list, { spell = L.IND_DEBUFF_NAME, anchor = "BOTTOMRIGHT", mode = "MINE", size = 14, debuff = true })
+            elseif not v then
+                for i = #list, 1, -1 do if list[i].debuff then table.remove(list, i) end end
+            end
+            changed()
+        end,
+        "Uses your character's indicator list (or the layout's own, if it has one).")
+    on:SetWidth(300)
+    p:Add(Track(on), 1, 10)
+    local function dd(label, opts, key)
+        local d = L.Dropdown(p, label, opts,
+            function() local e = entry() return e and e[key] end,
+            function(v) local e = entry() if e then e[key] = v changed() end end, 200)
+        local old = d.Refresh
+        d.Refresh = function() old() d:SetAlpha(entry() and 1 or 0.4) end
+        p:Add(Track(d), 1, 8)
+    end
+    dd("Position", L.IND_ANCHORS, "anchor")
+    dd("Size", L.IND_SIZES, "size")
+    Note(p, 1, "|cffffd100Good to know:|r WoW Forever doesn't let addons pick a debuff by name or spell ID, so this shows any debuff you cast on the player. Someone else's debuff, like another priest's Weakened Soul, can't be shown this way.", 560)
+end
 
 -- register the pages (OptionsSections.lua puts them in order)
 O.PAGE_BUILDERS["Auras"] = BuildAuras

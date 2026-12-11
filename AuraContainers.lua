@@ -95,10 +95,6 @@ L.AC_EXTRA_AURA_IDS = {
     ["Ancestral Fortitude"] = { 16177, 16236, 16237 },   -- shaman talent proc
     ["Divine Aegis"] = { 47753 },
     ["Grace"] = { 47930 },
-    -- debuffs your spells leave (debuff indicators)
-    ["Weakened Soul"] = { 6788 },
-    ["Forbearance"] = { 25771 },
-    ["Hypothermia"] = { 41425 },
 }
 
 -- IDs learned in play: when Lifeline sees a buff whose name matches an
@@ -228,6 +224,16 @@ local function IndicatorSignature()
 end
 
 
+-- what the game should look for: buffs by spell ID; the debuff indicator by
+-- "cast by me" (the game ignores IDs on debuffs)
+local function GameSpec(ind)
+    if ind.debuff then return true, nil end
+    local active = ind.mode == "MINE" or ind.mode == "ANY"
+    local ids = active and ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
+    if not ids then return nil end
+    return ids, { includeSpellIDs = ids }
+end
+
 -- "Fill from the corner": one flowing container per spot, holding every
 -- active indicator there, so whichever buffs are up start at the corner and
 -- line up without gaps. The game decides their order.
@@ -237,16 +243,15 @@ local FILL_DIR = { TOPLEFT = "Right", LEFT = "Right", BOTTOMLEFT = "Right", TOPR
 local function BuildFillContainers(b, c)
     local perSpot = {}
     for i, ind in ipairs(L:IndList() or {}) do
-        local active = ind.mode == "MINE" or ind.mode == "ANY"
-        local ids = active and ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
+        local ids = GameSpec(ind)
         if ids then
             local a = ind.anchor or "TOPRIGHT"
             local filter = L.IndFilter(ind)
             perSpot[a] = perSpot[a] or {}
             local sp = perSpot[a]
-            sp[filter] = sp[filter] or { ids = {}, n = 0, size = 0, members = {} }
+            sp[filter] = sp[filter] or { ids = {}, n = 0, size = 0, members = {}, any = ind.debuff }
             local g = sp[filter]
-            for id in pairs(ids) do g.ids[id] = true end
+            if type(ids) == "table" then for id in pairs(ids) do g.ids[id] = true end end
             g.n = g.n + 1
             g.size = math.max(g.size, ind.size or 14)
             g.members[#g.members + 1] = i
@@ -269,7 +274,7 @@ local function BuildFillContainers(b, c)
                 sortMethod = SortMethod(),
                 sortDirection = SortDir(),
                 templateNames = { ButtonTemplate() },
-                candidateFilters = { includeSpellIDs = g.ids },
+                candidateFilters = (not g.any) and { includeSpellIDs = g.ids } or nil,
                 initializeFrame = function(btn) btn:SetSize(size, size) BindButton(btn) end,
             })
             if ok then for _, i in ipairs(g.members) do c.handled[i] = true end end
@@ -294,14 +299,13 @@ local function BuildIndicatorContainer(b)
     -- see L:Ind_Positions); only buffs that are up get a game icon
     local positions = L:Ind_Positions()
     for i, ind in ipairs(L:IndList() or {}) do
-        local active = ind.mode == "MINE" or ind.mode == "ANY"
-        local ids = active and ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
+        local ids, cand = GameSpec(ind)
         local p = positions[i]
         if ids and p then
             local filter = L.IndFilter(ind)
             local ok = pcall(c.AddAuraSlot, c, "ind" .. i, filter, {
                 templateNames = { ButtonTemplate() },
-                candidateFilters = { includeSpellIDs = ids },
+                candidateFilters = cand,
                 initializeFrame = function(btn)
                     BindButton(btn)
                     btn:ClearAllPoints()
@@ -757,8 +761,8 @@ local function WantedNames()
     wipe(wantB) wipe(wantD)
     for _, ind in ipairs(L:IndList() or {}) do
         -- only buffs-that-are-up indicators use IDs ("missing" ones go by name)
-        if ind.spell and ind.spell ~= "" and (ind.mode == "MINE" or ind.mode == "ANY") then
-            local want = ind.debuff and wantD or wantB
+        if not ind.debuff and ind.spell and ind.spell ~= "" and (ind.mode == "MINE" or ind.mode == "ANY") then
+            local want = wantB
             for _, n in ipairs(L:Ind_Family(L:Ind_SpellName(ind.spell))) do want[n] = ind.spell end
         end
     end
