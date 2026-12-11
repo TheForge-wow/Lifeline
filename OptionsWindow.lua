@@ -217,6 +217,9 @@ local function CreateWindow()
                 local label, page = pg[1], pg[2]
                 local w = math.max(96, 26 + #label * 7)
                 local b = L.Button(bar, label, w, 24, function() SelectPage(page) end)
+                -- size to the label, so five tabs still fit in one row
+                local tw = b.text and b.text.GetStringWidth and b.text:GetStringWidth()
+                if tw and tw > 0 then w = math.max(80, math.ceil(tw) + 26) b:SetWidth(w) end
                 b:SetPoint("LEFT", x, 0)
                 b:SetScript("OnLeave", function(self)
                     local on = O.win.current == page

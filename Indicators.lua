@@ -35,6 +35,19 @@ for _, n in ipairs({ 10, 12, 14, 16, 18, 20, 22, 24, 28 }) do
     L.IND_SIZES[#L.IND_SIZES + 1] = { value = n, text = n .. " px" }
 end
 L.IND_MAX = 10
+-- debuff indicators (1.3.0): debuffs your spells leave behind, like Weakened Soul
+L.IND_DEBUFF_MODES = {
+    { value = "ANY",  text = "While it's on - from anyone" },
+    { value = "MINE", text = "While it's on - from me" },
+}
+L.IND_DEBUFF_MAX = 6
+
+-- the aura filter an indicator looks in
+function L.IndFilter(ind)
+    local f = ind.debuff and "HARMFUL" or "HELPFUL"
+    if ind.mode == "MINE" or ind.mode == "MISSING_MINE" then f = f .. "|PLAYER" end
+    return f
+end
 
 local QUESTION = 134400
 local GetBySpellName = C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName
@@ -344,7 +357,7 @@ function L:Button_UpdateIndicators(b)
                     local tL = lookup and L.PerfT()
                     if lookup then
                         local name = L:Ind_SpellName(ind.spell)
-                        local filter = (ind.mode == "MINE" or ind.mode == "MISSING_MINE") and "HELPFUL|PLAYER" or "HELPFUL"
+                        local filter = L.IndFilter(ind)
                         -- any member of the buff family counts
                         for _, n in ipairs(L:Ind_Family(name)) do
                             local a, k = FindAura(unit, n, filter)

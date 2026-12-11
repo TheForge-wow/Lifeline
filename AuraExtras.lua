@@ -198,7 +198,7 @@ local GetBySpellName = C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName
 local function FindIndicatorAura(unit, ind)
     if not GetBySpellName then return nil end
     local name = L:Ind_SpellName(ind.spell)
-    local filter = (ind.mode == "MINE" or ind.mode == "MISSING_MINE") and "HELPFUL|PLAYER" or "HELPFUL"
+    local filter = L.IndFilter(ind)
     for _, n in ipairs(L:Ind_Family(name)) do
         local ok, aura = pcall(GetBySpellName, unit, n, filter)
         if ok and aura then return aura end

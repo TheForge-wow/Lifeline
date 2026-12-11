@@ -95,6 +95,10 @@ L.AC_EXTRA_AURA_IDS = {
     ["Ancestral Fortitude"] = { 16177, 16236, 16237 },   -- shaman talent proc
     ["Divine Aegis"] = { 47753 },
     ["Grace"] = { 47930 },
+    -- debuffs your spells leave (debuff indicators)
+    ["Weakened Soul"] = { 6788 },
+    ["Forbearance"] = { 25771 },
+    ["Hypothermia"] = { 41425 },
 }
 
 -- IDs learned in play: when Lifeline sees a buff whose name matches an
@@ -217,7 +221,7 @@ local function IndicatorSignature()
         local found = ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
         for id in pairs(found or {}) do ids[#ids + 1] = id end
         table.sort(ids)
-        parts[#parts + 1] = table.concat({ i, ind.spell or "", ind.anchor or "", ind.mode or "", ind.size or "",
+        parts[#parts + 1] = table.concat({ i, ind.spell or "", ind.anchor or "", ind.mode or "", ind.size or "", ind.debuff and "D" or "B",
             table.concat(ids, ",") }, ":")
     end
     return table.concat(parts, "|")
@@ -237,7 +241,7 @@ local function BuildFillContainers(b, c)
         local ids = active and ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
         if ids then
             local a = ind.anchor or "TOPRIGHT"
-            local filter = (ind.mode == "MINE") and "HELPFUL|PLAYER" or "HELPFUL"
+            local filter = L.IndFilter(ind)
             perSpot[a] = perSpot[a] or {}
             local sp = perSpot[a]
             sp[filter] = sp[filter] or { ids = {}, n = 0, size = 0, members = {} }
@@ -294,7 +298,7 @@ local function BuildIndicatorContainer(b)
         local ids = active and ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
         local p = positions[i]
         if ids and p then
-            local filter = (ind.mode == "MINE") and "HELPFUL|PLAYER" or "HELPFUL"
+            local filter = L.IndFilter(ind)
             local ok = pcall(c.AddAuraSlot, c, "ind" .. i, filter, {
                 templateNames = { ButtonTemplate() },
                 candidateFilters = { includeSpellIDs = ids },
@@ -748,36 +752,42 @@ end
 ------------------------------------------------------------------------
 local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 local learnSeen = {}   -- "name:id" already checked (cleared when settings or spells change)
+local wantB, wantD = {}, {}
 local function WantedNames()
-    local want = {}
+    wipe(wantB) wipe(wantD)
     for _, ind in ipairs(L:IndList() or {}) do
         -- only buffs-that-are-up indicators use IDs ("missing" ones go by name)
         if ind.spell and ind.spell ~= "" and (ind.mode == "MINE" or ind.mode == "ANY") then
+            local want = ind.debuff and wantD or wantB
             for _, n in ipairs(L:Ind_Family(L:Ind_SpellName(ind.spell))) do want[n] = ind.spell end
         end
     end
-    return want
+    return wantB, wantD
 end
 
 function L:AC_LearnFrom(unit)
     if L.AurasHidden() or not GetAuraDataByIndex or not L:AC_Available() then return end
-    local want = WantedNames()
-    if not next(want) then return end
+    local wB, wD = WantedNames()
+    if not next(wB) and not next(wD) then return end
     local changed
-    for i = 1, 40 do
-        local ok, a = pcall(GetAuraDataByIndex, unit, i, "HELPFUL")
-        if not ok or not a then break end
-        local name, id = L.Readable(a.name), tonumber(L.Readable(a.spellId))
-        local key = type(name) == "string" and id and want[name] and (name .. ":" .. id)
-        if key and not learnSeen[key] then
-            learnSeen[key] = true
-            local ids = L:AC_SpellIDs(want[name])
-            if not (ids and ids[id]) then
-                local learned = Learned()
-                learned[name] = learned[name] or {}
-                learned[name][id] = true
-                wipe(idCache)
-                changed = true
+    for pass = 1, 2 do
+        local want, filter = wB, "HELPFUL"
+        if pass == 2 then want, filter = wD, "HARMFUL" end
+        for i = 1, next(want) and 40 or 0 do
+            local ok, a = pcall(GetAuraDataByIndex, unit, i, filter)
+            if not ok or not a then break end
+            local name, id = L.Readable(a.name), tonumber(L.Readable(a.spellId))
+            local key = type(name) == "string" and id and want[name] and (name .. ":" .. id)
+            if key and not learnSeen[key] then
+                learnSeen[key] = true
+                local ids = L:AC_SpellIDs(want[name])
+                if not (ids and ids[id]) then
+                    local learned = Learned()
+                    learned[name] = learned[name] or {}
+                    learned[name][id] = true
+                    wipe(idCache)
+                    changed = true
+                end
             end
         end
     end

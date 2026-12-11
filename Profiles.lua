@@ -213,14 +213,16 @@ local function SanitizeIndicators(src)
     for _, m in ipairs(L.IND_MODES) do modes[m.value] = true end
     for _, s in ipairs(L.IND_SIZES) do sizes[s.value] = true end
     local out = {}
-    for i = 1, math.min(#src, L.IND_MAX) do
+    for i = 1, math.min(#src, L.IND_MAX + L.IND_DEBUFF_MAX) do
         local ind = src[i]
         if type(ind) == "table" and type(ind.spell) == "string" and ind.spell ~= "" then
+            local debuff = ind.debuff == true or nil
             out[#out + 1] = {
                 spell  = ind.spell:sub(1, 100),
                 anchor = anchors[ind.anchor] and ind.anchor or "TOPRIGHT",
-                mode   = modes[ind.mode] and ind.mode or "MINE",
+                mode   = modes[ind.mode] and (not debuff or ind.mode == "MINE" or ind.mode == "ANY") and ind.mode or "ANY",
                 size   = sizes[ind.size] and ind.size or 14,
+                debuff = debuff,
             }
         end
     end

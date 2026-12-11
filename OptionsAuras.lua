@@ -131,15 +131,31 @@ local function BuildAuras()
     Note(p, 1, "Why no spell lists? WoW Forever ignores spell IDs for debuffs, so lists of debuffs to hide or show big never worked in a real fight. The dispel highlight already only shows debuffs you can remove.", 560)
 end
 
-local function BuildBuffIndicators()
-    local p = NewPage("Buff Indicators")
+-- Buff Indicators and Debuff Indicators share one list (an entry with
+-- debuff = true is a debuff); each page shows and edits its own kind.
+local function BuildIndicatorPage(debuffPage)
+    local p = NewPage(debuffPage and "Debuff Indicators" or "Buff Indicators")
     local function list() return L:IndList() end
-    p:Head("Buff indicators (this character)", nil)
-    Note(p, 1, "Pick a spell and where its icon sits. |cffffffffMissing|r shows an icon only when the buff isn't there (grayed out, hidden in combat) - great for Fortitude reminders.", 560)
-    Drop(p, 1, "Icons at the same spot", {
-        { value = true,  text = "Fill from the corner" },
-        { value = false, text = "Keep fixed spots (list order)" },
-    }, DB, "indicatorFill", false)
+    local function mine(ind) return (ind.debuff and true or false) == debuffPage end
+    -- the real list positions of this page's entries
+    local view = {}
+    local function rebuildView()
+        for k = #view, 1, -1 do view[k] = nil end
+        for idx, ind in ipairs(list() or {}) do if mine(ind) then view[#view + 1] = idx end end
+    end
+    local MAX = debuffPage and L.IND_DEBUFF_MAX or L.IND_MAX
+    local MODES = debuffPage and L.IND_DEBUFF_MODES or L.IND_MODES
+    if debuffPage then
+        p:Head("Debuff indicators (this character)", nil)
+        Note(p, 1, "Track a debuff your own spells leave behind, without turning on the whole debuff row. For example |cffffffffWeakened Soul|r after Power Word: Shield, or |cffffffffForbearance|r. The game draws them, so they work in combat. Works for debuffs that come from players' spells; enemy debuffs can't be tracked this way on WoW Forever.", 560)
+    else
+        p:Head("Buff indicators (this character)", nil)
+        Note(p, 1, "Pick a spell and where its icon sits. |cffffffffMissing|r shows an icon only when the buff isn't there (grayed out, hidden in combat) - great for Fortitude reminders.", 560)
+        Drop(p, 1, "Icons at the same spot", {
+            { value = true,  text = "Fill from the corner" },
+            { value = false, text = "Keep fixed spots (list order)" },
+        }, DB, "indicatorFill", false)
+    end
 
     -- add row
     local add = CreateFrame("Frame", nil, p)
@@ -148,29 +164,35 @@ local function BuildBuffIndicators()
     edit:SetPoint("LEFT")
     local hint = L.Text(edit, 12, C.muted)
     hint:SetPoint("LEFT", 6, 0)
-    hint:SetText("Spell name or ID - or shift-click a spell")
+    hint:SetText(debuffPage and "Debuff name or ID, like Weakened Soul" or "Spell name or ID - or shift-click a spell")
     edit:HookScript("OnTextChanged", function(s) hint:SetShown(s:GetText() == "") end)
 
     local rows = {}
     local function refreshRows()
+        rebuildView()
         local l = list()
-        for i, row in ipairs(rows) do row.Refresh(l[i]) end
+        for i, row in ipairs(rows) do row.Refresh(view[i] and l[view[i]]) end
     end
-    local newMode = "MISSING"
+    local newMode = debuffPage and "ANY" or "MISSING"
     local function doAdd()
         local text = (edit:GetText() or ""):match("^%s*(.-)%s*$")
         if text == "" then return end
-        if #list() >= L.IND_MAX then L:Print("You can have up to " .. L.IND_MAX .. " buff indicators.") return end
-        table.insert(list(), { spell = text, anchor = "TOPRIGHT", mode = newMode, size = 14 })
+        rebuildView()
+        if #view >= MAX then
+            L:Print("You can have up to " .. MAX .. (debuffPage and " debuff" or " buff") .. " indicators.") return
+        end
+        table.insert(list(), { spell = text, anchor = debuffPage and "BOTTOMRIGHT" or "TOPRIGHT", mode = newMode, size = 14,
+                               debuff = debuffPage or nil })
         edit:SetText("")
         edit:ClearFocus()
         refreshRows()
         L:Refresh(false)
+        if L.AC_RefreshAll then L:AC_RefreshAll() end
     end
     edit:SetScript("OnEnterPressed", doAdd)
     L.AcceptLinks(edit, "replace")
     -- choose "show when" up front so a missing-buff reminder is one step
-    local modeDD = L.Dropdown(add, "", L.IND_MODES, function() return newMode end,
+    local modeDD = L.Dropdown(add, "", MODES, function() return newMode end,
         function(v) newMode = v end, 190)
     modeDD:SetHeight(24)
     modeDD.label:Hide()
@@ -188,11 +210,11 @@ local function BuildBuffIndicators()
         t:SetPoint("LEFT", x, 0)
         t:SetText(text)
     end
-    colText("Spell", 26) colText("Position", 172) colText("Show when", 308) colText("Size", 484)
+    colText(debuffPage and "Debuff" or "Spell", 26) colText("Position", 172) colText("Show when", 308) colText("Size", 484)
     p:Add(cols, 1, 4)
     p:Sync()
 
-    for i = 1, L.IND_MAX do
+    for i = 1, MAX do
         local row = CreateFrame("Frame", nil, p)
         row:SetSize(570, 26)
         local icon = row:CreateTexture(nil, "ARTWORK")
@@ -203,25 +225,26 @@ local function BuildBuffIndicators()
         name:SetPoint("LEFT", icon, "RIGHT", 6, 0)
         name:SetWidth(138)
 
-        local function cur() return list()[i] end
+        local function cur() return view[i] and list()[view[i]] end
         local function dd(opts, key, x, w)
             local d = L.Dropdown(row, "", opts,
                 function() local c = cur() return c and c[key] end,
-                function(v) local c = cur() if c then c[key] = v L:Refresh(false) end end, w)
+                function(v) local c = cur() if c then c[key] = v L:Refresh(false) if L.AC_RefreshAll then L:AC_RefreshAll() end end end, w)
             d:SetHeight(22)
             d.label:Hide()
             d:SetPoint("LEFT", x, 0)
             return d
         end
         local pos  = dd(L.IND_ANCHORS, "anchor", 172, 128)
-        local mode = dd(L.IND_MODES,   "mode",   308, 168)
+        local mode = dd(MODES,         "mode",   308, 168)
         local size = dd(L.IND_SIZES,   "size",   484, 62)
 
         local del = L.Button(row, "x", 22, 22, function()
-            table.remove(list(), i)
+            if view[i] then table.remove(list(), view[i]) end
             L.CloseMenu()
             refreshRows()
             L:Refresh(false)
+            if L.AC_RefreshAll then L:AC_RefreshAll() end
         end)
         del:SetPoint("LEFT", 552, 0)
         del.text:SetTextColor(C.danger[1], C.danger[2], C.danger[3])
@@ -240,7 +263,10 @@ local function BuildBuffIndicators()
     p:SetScript("OnShow", refreshRows)
     refreshRows()
 end
+local function BuildBuffIndicators() BuildIndicatorPage(false) end
+local function BuildDebuffIndicators() BuildIndicatorPage(true) end
 
 -- register the pages (OptionsSections.lua puts them in order)
 O.PAGE_BUILDERS["Auras"] = BuildAuras
 O.PAGE_BUILDERS["Buff Indicators"] = BuildBuffIndicators
+O.PAGE_BUILDERS["Debuff Indicators"] = BuildDebuffIndicators
