@@ -7,7 +7,7 @@ local ADDON, L = ...
 _G.Lifeline = L
 
 L.name    = "Lifeline"
-L.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "1.2.7"
+L.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "1.2.8"
 L.discord = "https://discord.gg/yskDeZjQj7"
 
 ------------------------------------------------------------------------
@@ -133,6 +133,7 @@ L.defaults = {
 
     -- range
     rangeFade     = true,
+    auraSwipe     = true,             -- cooldown sweep on aura icons (off = cheaper to draw)
     rangeSpell    = "",               -- "" = the game's standard range, else a friendly spell's range
     oorAlpha      = 0.40,
 }
@@ -247,7 +248,9 @@ end
 ev:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     if list then
+        local t0 = L.PerfT and L.PerfT()
         for i = 1, #list do list[i](event, ...) end
+        if t0 then L.PerfAdd("events: " .. event, t0) end
     end
 end)
 
@@ -450,6 +453,8 @@ SlashCmdList.LIFELINE = function(msg)
         if L.Preview_Toggle then L:Preview_Toggle() end
     elseif msg == "debug" then
         if L.Debug_Report then L:Debug_Report() end
+    elseif msg == "perf" then
+        if L.Perf_Toggle then L:Perf_Toggle() end
     elseif msg == "news" or msg == "whatsnew" or msg == "changes" then
         if L.WhatsNew_Show then L:WhatsNew_Show() end
     elseif msg == "showcase" or msg == "test all" then
@@ -467,6 +472,7 @@ SlashCmdList.LIFELINE = function(msg)
         L:Print("/ll test - toggle the preview layout")
         L:Print("/ll showcase - preview with every indicator switched on")
         L:Print("/ll news - what's new in this version")
+        L:Print("/ll perf - record a performance report (type it again to see it)")
         L:Print("/ll reset - reset frame position")
         L:Print("/ll minimap - toggle the minimap button")
     else

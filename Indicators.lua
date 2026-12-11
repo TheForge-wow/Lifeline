@@ -200,43 +200,48 @@ local function FillPoint(anchor, start, size, centeredTotal)
     return anchor, anchor, (start + 1) * dir, vy
 end
 
-local function Layout(b, shown)
+-- scratch tables reused on every update (no new tables per buff change:
+-- less garbage for the game to clean up in big raids)
+local gameRoom, spotTotal, spotX = {}, {}, {}
+local shownIcon, shownIdx = {}, {}
+
+-- shownIcon[1..n] / shownIdx[1..n]: the icons to place this update
+local function Layout(b, n)
     if L.db.indicatorFill then
         -- reminders (drawn by Lifeline) line up from the corner, after the room
         -- the game's icons at the same spot take when their buffs are up
         local list = (L.cdb and L.cdb.indicators) or {}
-        local gameRoom, spots = {}, {}
+        wipe(gameRoom) wipe(spotTotal) wipe(spotX)
         for i, ind in ipairs(list) do
             if L:AC_HandlesIndicator(b, i) then
                 local a = ind.anchor or "TOPRIGHT"
                 gameRoom[a] = (gameRoom[a] or 0) + (ind.size or 14) + 1
             end
         end
-        for _, e in ipairs(shown) do
-            local ind = list[e.idx]
+        for k = 1, n do
+            local ind = list[shownIdx[k]]
             local a = ind and ind.anchor or "TOPRIGHT"
-            spots[a] = spots[a] or {}
-            table.insert(spots[a], e)
+            spotTotal[a] = (spotTotal[a] or 0) + ((ind and ind.size) or 14) + 1
         end
-        for a, entries in pairs(spots) do
-            local total = 0
-            for _, e in ipairs(entries) do total = total + (list[e.idx].size or 14) + 1 end
-            local x = gameRoom[a] or 0
-            for _, e in ipairs(entries) do
-                local size = list[e.idx].size or 14
-                local p1, p2, px, py = FillPoint(a, x, size, total)
-                e.icon:ClearAllPoints()
-                e.icon:SetPoint(p1, b.health, p2, px, py)
-                x = x + size + 1
-            end
+        for k = 1, n do
+            local ind = list[shownIdx[k]]
+            local a = ind and ind.anchor or "TOPRIGHT"
+            local size = (ind and ind.size) or 14
+            local x = spotX[a] or gameRoom[a] or 0
+            local p1, p2, px, py = FillPoint(a, x, size, spotTotal[a])
+            local icon = shownIcon[k]
+            icon:ClearAllPoints()
+            icon:SetPoint(p1, b.health, p2, px, py)
+            spotX[a] = x + size + 1
         end
         return
     end
     local pos = L:Ind_Positions()
-    for _, e in ipairs(shown) do
-        local p = pos[e.idx]
-        e.icon:ClearAllPoints()
-        if p then e.icon:SetPoint(p[1], b.health, p[2], p[3], p[4]) end
+    for k = 1, n do
+        local p = pos[shownIdx[k]]
+        local icon = shownIcon[k]
+        icon:ClearAllPoints()
+        if p then icon:SetPoint(p[1], b.health, p[2], p[3], p[4]) end
     end
 end
 
@@ -251,7 +256,7 @@ end
 function L:Button_UpdateIndicators(b)
     local list = L.cdb and L.cdb.indicators
     local used = 0
-    local shown = {}
+    local nShown = 0
 
     if list and #list > 0 then
         local unit = b.unit
@@ -307,14 +312,15 @@ function L:Button_UpdateIndicators(b)
                 end
 
                 if visible then
-                    shown[#shown + 1] = { icon = ic, idx = idx }
+                    nShown = nShown + 1
+                    shownIcon[nShown], shownIdx[nShown] = ic, idx
                 else
                     ic:Hide()
                 end
                 used = idx
             end
         end
-        Layout(b, shown)
+        Layout(b, nShown)
     end
 
     -- hide icons left over from removed indicators

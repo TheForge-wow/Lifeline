@@ -21,6 +21,11 @@ local _, L = ...
 
 local TEMPLATE_CONTAINER = "LifelineAuraContainerTemplate"
 local TEMPLATE_BUTTON = "LifelineAuraButtonTemplate"
+local TEMPLATE_BUTTON_NOSWIPE = "LifelineAuraButtonNoSwipeTemplate"
+-- Auras > "Cooldown sweep": the animated sweep over each icon. Off is cheaper
+-- to draw with many frames (40-man raids, Linux/Wine).
+local function SwipeOn() return not (L.db and L.db.auraSwipe == false) end
+local function ButtonTemplate() return SwipeOn() and TEMPLATE_BUTTON or TEMPLATE_BUTTON_NOSWIPE end
 
 ------------------------------------------------------------------------
 -- Is the AuraContainer frame type available on this client?
@@ -171,7 +176,7 @@ local function NewRow(b, key, filter, corner, hDir, vDir, sizeFn, maxFn)
         maxFrameCount = maxFn(),
         sortMethod = SortMethod(),
         sortDirection = SortDir(),
-        templateNames = { TEMPLATE_BUTTON },
+        templateNames = { ButtonTemplate() },
         initializeFrame = function(btn)
             local s = sizeFn()
             btn:SetSize(s, s)
@@ -203,10 +208,17 @@ local function NewDebuffRow(b)
 end
 
 -- one fixed slot per active buff indicator
+-- The spell IDs are part of it: a new rank (or a learned ID) means the game
+-- has to be told what to look for again, so the icons get rebuilt.
 local function IndicatorSignature()
     local parts = { tostring(L.db and L.db.indicatorFill) }
     for i, ind in ipairs(L.cdb.indicators or {}) do
-        parts[#parts + 1] = table.concat({ i, ind.spell or "", ind.anchor or "", ind.mode or "", ind.size or "" }, ":")
+        local ids = {}
+        local found = ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
+        for id in pairs(found or {}) do ids[#ids + 1] = id end
+        table.sort(ids)
+        parts[#parts + 1] = table.concat({ i, ind.spell or "", ind.anchor or "", ind.mode or "", ind.size or "",
+            table.concat(ids, ",") }, ":")
     end
     return table.concat(parts, "|")
 end
@@ -252,7 +264,7 @@ local function BuildFillContainers(b, c)
                 maxFrameCount = g.n,
                 sortMethod = SortMethod(),
                 sortDirection = SortDir(),
-                templateNames = { TEMPLATE_BUTTON },
+                templateNames = { ButtonTemplate() },
                 candidateFilters = { includeSpellIDs = g.ids },
                 initializeFrame = function(btn) btn:SetSize(size, size) BindButton(btn) end,
             })
@@ -284,7 +296,7 @@ local function BuildIndicatorContainer(b)
         if ids and p then
             local filter = (ind.mode == "MINE") and "HELPFUL|PLAYER" or "HELPFUL"
             local ok = pcall(c.AddAuraSlot, c, "ind" .. i, filter, {
-                templateNames = { TEMPLATE_BUTTON },
+                templateNames = { ButtonTemplate() },
                 candidateFilters = { includeSpellIDs = ids },
                 initializeFrame = function(btn)
                     BindButton(btn)
@@ -324,13 +336,13 @@ local function BuildBigContainer(b)
     local any = false
     if L.db.bigBossDebuffs then
         any = pcall(c.AddAuraGroup, c, "boss", "HARMFUL", { maxFrameCount = 1, sortMethod = SortMethod(),
-            sortDirection = SortDir(), templateNames = { TEMPLATE_BUTTON }, initializeFrame = init,
+            sortDirection = SortDir(), templateNames = { ButtonTemplate() }, initializeFrame = init,
             candidateFilters = { isBossAura = true } }) or any
     end
     if L.db.bigCC then
         -- the game's own crowd-control check (same as the CC'D banner), no spell IDs
         any = pcall(c.AddAuraGroup, c, "cc", "HARMFUL|CROWD_CONTROL", { maxFrameCount = 1, sortMethod = SortMethod(),
-            sortDirection = SortDir(), templateNames = { TEMPLATE_BUTTON }, initializeFrame = init }) or any
+            sortDirection = SortDir(), templateNames = { ButtonTemplate() }, initializeFrame = init }) or any
     end
     c.empty = not any
     c.signature = BigSignature()
@@ -438,7 +450,7 @@ local function BuildDispelContainer(b)
                 local col = colors[kind]
                 local ok = pcall(c.AddAuraGroup, c, "dispel" .. kind, filter, {
                     maxFrameCount = 1, sortMethod = SortMethod(), sortDirection = SortDir(),
-                    templateNames = { TEMPLATE_BUTTON },
+                    templateNames = { ButtonTemplate() },
                     initializeFrame = function(btn) DecorateDispel(b, btn, col) end,
                     candidateFilters = { includeDispelTypes = { [kind] = true }, excludeSpellIDs = exclude },
                 })
@@ -489,7 +501,7 @@ local function BuildStatusContainer(b)
         if ids then
             local ok = pcall(c.AddAuraGroup, c, "status" .. kind, L.STATUS_FILTER[kind], {
                 maxFrameCount = 1, sortMethod = SortMethod(), sortDirection = SortDir(),
-                templateNames = { TEMPLATE_BUTTON },
+                templateNames = { ButtonTemplate() },
                 initializeFrame = function(btn) DecorateStatus(b, btn, kind) end,
                 -- CC'D: the game's crowd-control filter picks the debuffs itself
                 candidateFilters = (not L.STATUS_BYFILTER[kind]) and { includeSpellIDs = ids } or nil,
@@ -558,6 +570,21 @@ function L:AC_Apply(b)
     local ac = b.ac
     if not ac or InCombatLockdown() then return end
     local db = L.db
+
+    -- cooldown sweep switched: every container with icons is made again
+    if ac.swipe == nil then ac.swipe = SwipeOn() end
+    if ac.swipe ~= SwipeOn() then
+        ac.swipe = SwipeOn()
+        Retire(ac.buffs)
+        local ok, c = pcall(NewRow, b, "mybuffs", "HELPFUL|PLAYER", "TOPRIGHT", FLOW.Left, FLOW.Down,
+            function() return L.db.buffSize end, function() return L.db.maxBuffs end)
+        ac.buffs = ok and c or nil
+        Retire(ac.debuffs)
+        ok, c = pcall(NewDebuffRow, b)
+        ac.debuffs = ok and c or nil
+        if ac.inds then ac.inds.signature = nil end
+        if ac.big then ac.big.signature = nil end
+    end
 
     -- rebuild the indicator slots when the indicator list changed
     if not ac.inds or ac.inds.signature ~= IndicatorSignature() then
@@ -681,10 +708,12 @@ end
 -- Learning buff IDs by name
 ------------------------------------------------------------------------
 local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+local learnSeen = {}   -- "name:id" already checked (cleared when settings or spells change)
 local function WantedNames()
     local want = {}
     for _, ind in ipairs((L.cdb and L.cdb.indicators) or {}) do
-        if ind.spell and ind.spell ~= "" then
+        -- only buffs-that-are-up indicators use IDs ("missing" ones go by name)
+        if ind.spell and ind.spell ~= "" and (ind.mode == "MINE" or ind.mode == "ANY") then
             for _, n in ipairs(L:Ind_Family(L:Ind_SpellName(ind.spell))) do want[n] = ind.spell end
         end
     end
@@ -700,7 +729,9 @@ function L:AC_LearnFrom(unit)
         local ok, a = pcall(GetAuraDataByIndex, unit, i, "HELPFUL")
         if not ok or not a then break end
         local name, id = L.Readable(a.name), tonumber(L.Readable(a.spellId))
-        if type(name) == "string" and id and want[name] then
+        local key = type(name) == "string" and id and want[name] and (name .. ":" .. id)
+        if key and not learnSeen[key] then
+            learnSeen[key] = true
             local ids = L:AC_SpellIDs(want[name])
             if not (ids and ids[id]) then
                 local learned = Learned()
@@ -739,15 +770,20 @@ function L:AC_RebuildIndicators()
     L:AC_RefreshAll()
 end
 
-local learnQueue = {}
+local learnQueue, nextLearn = {}, {}
 L:On("UNIT_AURA", function(_, unit)
     if InCombatLockdown() or type(unit) ~= "string" or learnQueue[unit] then return end
+    -- each player at most every 8 seconds: once IDs are learned there's little left to find
+    if nextLearn[unit] and GetTime() < nextLearn[unit] then return end
     -- only your group (not nameplates, target, pets)
     if not (unit == "player" or unit:match("^party%d") or unit:match("^raid%d")) then return end
     learnQueue[unit] = true
-    C_Timer.After(0.3, function()
+    C_Timer.After(1, function()
         learnQueue[unit] = nil
+        nextLearn[unit] = GetTime() + 8
+        local t0 = L.PerfT()
         L:AC_LearnFrom(unit)
+        if t0 then L.PerfAdd("learning buff IDs by name", t0) end
     end)
 end)
 
@@ -756,4 +792,35 @@ end)
 ------------------------------------------------------------------------
 hooksecurefunc(L, "Button_Init", function(_, b) if not b.fake then L:AC_Setup(b) end end)
 hooksecurefunc(L, "Button_SetUnit", function(_, b) if b.ac then L:AC_SetUnit(b) end end)
-hooksecurefunc(L, "Buttons_RefreshAll", function() L:AC_RefreshAll() end)
+hooksecurefunc(L, "Buttons_RefreshAll", function() wipe(learnSeen) L:AC_RefreshAll() end)
+
+-- New spell ranks (a level-up, the trainer): rebuild any indicator icons
+-- still looking for the old ranks. Only frames whose IDs changed are rebuilt.
+L:On("SPELLS_CHANGED", function()
+    wipe(learnSeen)
+    if not L.db or not L:AC_Available() then return end
+    L:Debounce("acspells", 1, function() L:AC_RefreshAll() end)
+end)
+
+-- After a loading screen, a group change or a fight, point every frame's
+-- aura icons at its player again, in case the game lost track of them
+-- (or a change during combat didn't go through).
+local function Repoint()
+    if InCombatLockdown() then
+        L:RunAfterCombat("acrepoint", Repoint)
+        return
+    end
+    local t0 = L.PerfT()
+    for _, b in ipairs(L.buttons) do
+        if b.ac and not b.fake then L:AC_SetUnit(b) end
+    end
+    if t0 then L.PerfAdd("re-pointing buff icons", t0) end
+end
+-- (group changes call this from the frames' own refresh, once per burst)
+function L:AC_RepointAll() Repoint() end
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
+    L:On(e, function()
+        if not L.db then return end
+        L:Debounce("acrepoint", 0.5, Repoint)
+    end)
+end

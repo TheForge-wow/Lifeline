@@ -1,5 +1,20 @@
 # Lifeline
 
+## v1.2.8 - Smoother raids and buff indicator fixes
+
+### Performance
+- Smoother in big raids: Lifeline now creates almost no throwaway memory during updates, so the game has far less to clean up (fewer stutters, especially on Linux / Wine)
+- Frames refresh once after a burst of group changes instead of on every change
+- Lighter updates when a player's combat or dead state changes
+- Range checks run twice a second instead of four times
+- Learning buff IDs by name does much less work
+- New option: Auras > Look > "Cooldown sweep on icons". Turn it off to make the frames cheaper to draw
+- New /ll perf: type it before a pull and again after, for a copyable report of how much time and memory Lifeline used. Handy for bug reports
+
+### Fixes
+- Fixed buff indicators (Renew, Power Word: Shield, Prayer of Mending...) disappearing until a /reload after learning a new spell rank
+- Buff icons also refresh after loading screens, group changes and every fight, in case the game lost track of them
+
 ## v1.2.7 - Prayer of Mending and summon icon fixes
 
 - Fixed Prayer of Mending not showing as a buff indicator. Buff indicators now also learn a buff's ID by its name, so buffs WoW Forever gives an unusual ID still show (Inspiration, Ancestral Fortitude, Divine Aegis and Grace work as indicators too)

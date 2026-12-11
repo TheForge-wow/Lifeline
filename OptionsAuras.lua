@@ -111,6 +111,11 @@ local function BuildAuras()
     p:Sync()
     Note(p, 1, "Your buffs, debuffs and active buff indicators are drawn by the game's own aura containers, so they keep showing in combat.", 560)
 
+    p:Head("Look", nil)
+    Check(p, 1, "Cooldown sweep on icons", DB, "auraSwipe", false,
+        "The dark sweep that shows how long a buff or debuff has left. Turning it off makes the frames cheaper to draw, which helps in 40-man raids and on Linux (Wine / Proton) if you see stutter.")
+    p:Sync()
+
     -- debuff filters get their own sub-page (Auras > Debuff Filters)
     p = NewPage("Debuff Filters")
     p:Head("Debuff filters", nil)

@@ -221,6 +221,12 @@ local function HeaderOK(h)
 end
 
 function L:Headers_Verify(reason)
+    local t0 = L.PerfT()
+    local r = L:Headers_VerifyReal(reason)
+    if t0 then L.PerfAdd("frame layout check", t0) end
+    return r
+end
+function L:Headers_VerifyReal(reason)
     if not partyHeader or InCombatLockdown() then return end
     for _, h in ipairs(L.headers) do
         local good, why = HeaderOK(h)

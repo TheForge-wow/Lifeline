@@ -44,5 +44,35 @@
             </Frames>
         </AuraButton>
 
+        <!-- the same without the cooldown sweep (Auras > Cooldown sweep off: cheaper to draw) -->
+        <AuraButton name="LifelineAuraButtonNoSwipeTemplate" inherits="CustomAuraButtonTemplate" virtual="true">
+            <Layers>
+                <Layer level="BACKGROUND">
+                    <Texture parentKey="Backdrop" setAllPoints="true">
+                        <Color r="0" g="0" b="0" a="1" />
+                    </Texture>
+                </Layer>
+                <Layer level="BORDER">
+                    <Texture parentKey="IconTexture">
+                        <Anchors>
+                            <Anchor point="TOPLEFT" x="1" y="-1" />
+                            <Anchor point="BOTTOMRIGHT" x="-1" y="1" />
+                        </Anchors>
+                        <TexCoords left="0.08" right="0.92" top="0.08" bottom="0.92" />
+                    </Texture>
+                </Layer>
+                <Layer level="OVERLAY">
+                    <FontString parentKey="CountText" inherits="NumberFontNormalSmall">
+                        <Anchors>
+                            <Anchor point="BOTTOMRIGHT" x="1" y="0" />
+                        </Anchors>
+                    </FontString>
+                </Layer>
+            </Layers>
+            <Frames>
+                <Cooldown parentKey="DurationCooldown" inherits="CooldownFrameTemplate" setAllPoints="true" reverse="true" hideCountdownNumbers="true" drawSwipe="false" drawEdge="false" drawBling="false" />
+            </Frames>
+        </AuraButton>
+
     </ScopedModifier>
 </Ui>

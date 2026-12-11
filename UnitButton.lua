@@ -513,6 +513,16 @@ local function ForUnit(unit, fn)
 end
 L.ForUnit = ForUnit
 
+-- the same, calling a method by name (no new function per event: less garbage)
+local function ForUnitMethod(unit, m)
+    local set = byUnit[unit]
+    if not set then return end
+    local fn = L[m]
+    for b in pairs(set) do
+        if b.unit == unit and b:IsVisible() then fn(L, b) end
+    end
+end
+
 ------------------------------------------------------------------------
 -- Updates
 ------------------------------------------------------------------------
@@ -893,6 +903,7 @@ end
 -- Auras
 ------------------------------------------------------------------------
 local function SetAuraIcon(ic, unit, aura)
+    if ic.cd.SetDrawSwipe then ic.cd:SetDrawSwipe(not (L.db and L.db.auraSwipe == false)) end
     pcall(ic.tex.SetTexture, ic.tex, aura.icon)
 
     -- stacks
@@ -1030,6 +1041,14 @@ function L:Button_UpdateAll(b)
     L:Button_UpdateRange(b)
 end
 
+-- combat, dead/ghost, charmed and similar flags: colors, status text and icons
+function L:Button_UpdateFlags(b)
+    if not b.fake and (not b.unit or not UnitExists(b.unit)) then return end
+    L:Button_UpdateColors(b)
+    L:Button_UpdateHealth(b)
+    L:Button_UpdateIcons(b)
+end
+
 function L:Buttons_RefreshAll()
     for _, b in ipairs(buttons) do
         L:Button_ApplyStyle(b)
@@ -1052,7 +1071,7 @@ local unitEvents = {
     UNIT_NAME_UPDATE            = "Button_UpdateAll",
     UNIT_CONNECTION             = "Button_UpdateAll",
     PLAYER_FLAGS_CHANGED        = "Button_UpdateHealth",
-    UNIT_FLAGS                  = "Button_UpdateAll",
+    UNIT_FLAGS                  = "Button_UpdateFlags",
     UNIT_PHASE                  = "Button_UpdateRange",
     UNIT_THREAT_SITUATION_UPDATE= "Button_UpdateThreat",
     INCOMING_RESURRECT_CHANGED  = "Button_UpdateIcons",
@@ -1074,20 +1093,37 @@ local function ForAllVisible(method)
     end
 end
 
+local OnFrameEvent
 f:SetScript("OnEvent", function(_, event, unit, ...)
     if not L.db then return end
+    local t0 = L.PerfT()
+    OnFrameEvent(event, unit, ...)
+    if t0 then L.PerfAdd("frames: " .. event, t0) end
+end)
+
+-- In a big raid "the group changed" can arrive many times a second; refresh
+-- every frame once, shortly after the last one, instead of every time.
+local function RosterRefresh()
+    local t0 = L.PerfT()
+    ForAllVisible("Button_UpdateAll")
+    if t0 then L.PerfAdd("frames: full refresh after group change", t0) end
+    if L.AC_RepointAll then L:AC_RepointAll() end
+end
+
+OnFrameEvent = function(event, unit, ...)
     local m = unitEvents[event]
     if m then
-        if unit then ForUnit(unit, function(b) L[m](L, b) end) end
+        if unit then ForUnitMethod(unit, m) end
         return
     end
     if event == "PLAYER_TARGET_CHANGED" then
         ForAllVisible("Button_UpdateTarget")
-    elseif event == "RAID_TARGET_UPDATE" or event == "PARTY_LEADER_CHANGED" or event == "PLAYER_ROLES_ASSIGNED"
-        or event == "READY_CHECK" then
+    elseif event == "PLAYER_ROLES_ASSIGNED" then
+        -- usually arrives with a group change: one refresh covers both
+        L:Debounce("rosterRefresh", 0.2, RosterRefresh)
+    elseif event == "RAID_TARGET_UPDATE" or event == "PARTY_LEADER_CHANGED" or event == "READY_CHECK" then
         for _, b in ipairs(buttons) do b.readyFade = nil end
         ForAllVisible("Button_UpdateIcons")
-        if event == "PLAYER_ROLES_ASSIGNED" then ForAllVisible("Button_UpdatePower") end
     elseif event == "READY_CHECK_FINISHED" then
         for _, b in ipairs(buttons) do
             if b.unit then b.readyFade = Readable(GetReadyCheckStatus(b.unit)) or "notready" end
@@ -1097,27 +1133,33 @@ f:SetScript("OnEvent", function(_, event, unit, ...)
             for _, b in ipairs(buttons) do b.readyFade = nil end
             ForAllVisible("Button_UpdateIcons")
         end)
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        L:Debounce("rosterRefresh", 0.2, RosterRefresh)
     else
         ForAllVisible("Button_UpdateAll")
     end
-end)
+end
 
 -- status timers tick once a second, only on frames showing a status
 C_Timer.NewTicker(1, function()
     if not L.db or not L.db.statusTimer then return end
+    local t0 = L.PerfT()
     for _, b in ipairs(buttons) do
         if b.statusState and not b.fake and b.unit and b:IsVisible() then
             b.status:SetText(L:StatusText(b.statusState, L:StatusSince(b.unit, b.statusState)))
         end
     end
+    if t0 then L.PerfAdd("status timers (every second)", t0) end
 end)
 
--- range ticker
-C_Timer.NewTicker(0.25, function()
+-- range ticker (twice a second: plenty for fading, half the work in big raids)
+C_Timer.NewTicker(0.5, function()
     if not L.db then return end
+    local t0 = L.PerfT()
     for _, b in ipairs(buttons) do
         if not b.fake and b.unit and b:IsVisible() then L:Button_UpdateRange(b) end
     end
+    if t0 then L.PerfAdd("range checks (2 times a second)", t0) end
 end)
 
 -- "Hide in combat": close a frame tooltip that was already open when combat starts

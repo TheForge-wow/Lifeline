@@ -111,7 +111,13 @@ end
 ------------------------------------------------------------------------
 -- Cast bar
 ------------------------------------------------------------------------
-local function BarOnUpdate(cast)
+local BarOnUpdateReal
+local function BarOnUpdate(cast, ...)
+    local t0 = L.PerfT()
+    BarOnUpdateReal(cast, ...)
+    if t0 then L.PerfAdd("cast bars: moving the bar", t0) end
+end
+BarOnUpdateReal = function(cast)
     -- fallback when the game has no duration objects: readable start/end times
     local now = GetTime() * 1000
     if not cast.startMS or now >= cast.endMS then
@@ -315,8 +321,14 @@ for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER
     pcall(f.RegisterEvent, f, e)
 end
 
+local OnCastEvent
 f:SetScript("OnEvent", function(_, event, unit)
     if not L.db then return end
+    local t0 = L.PerfT()
+    OnCastEvent(event, unit)
+    if t0 then L.PerfAdd("cast bars: " .. event, t0) end
+end)
+OnCastEvent = function(event, unit)
     if event == "NAME_PLATE_UNIT_ADDED" then
         if type(unit) == "string" then
             plates[unit] = true
@@ -362,4 +374,4 @@ f:SetScript("OnEvent", function(_, event, unit)
             end
         end
     end
-end)
+end
