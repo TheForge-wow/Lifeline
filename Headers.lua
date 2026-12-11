@@ -294,13 +294,18 @@ function L:Headers_ApplyLayout()
     local right = (raid.growth or "DOWN_RIGHT"):find("RIGHT$") ~= nil
     local down = (raid.growth or "DOWN_RIGHT"):find("^DOWN") ~= nil
 
+    -- raid groups this layout shows (Layouts > Groups shown)
+    local shown, filter, nShown = db.groupsShown or {}, {}, 0
+    for i = 1, 8 do if shown[i] ~= false then filter[#filter + 1] = tostring(i) end end
+    if #filter == 0 then for i = 1, 8 do filter[i] = tostring(i) end shown = {} end
     for i, h in ipairs(raidGroups) do
         UnregisterAttributeDriver(h, "state-visibility")
-        if byGroup then
+        if byGroup and shown[i] ~= false then
             SetCommon(h, raid, db.sortBy)
             h:SetAttribute("unitsPerColumn", 5)
             h:SetAttribute("maxColumns", 1)
-            local step = i - 1
+            nShown = nShown + 1
+            local step = nShown - 1
             local dx, dy = 0, 0
             if raid.orientation == "VERTICAL" then
                 dx = step * (raid.width + raid.groupSpacing) * (right and 1 or -1)
@@ -323,6 +328,7 @@ function L:Headers_ApplyLayout()
             raidCombined:SetAttribute("groupingOrder",
                 "WARRIOR,PALADIN,DEATHKNIGHT,DRUID,PRIEST,SHAMAN,MONK,ROGUE,HUNTER,MAGE,WARLOCK,DEMONHUNTER,EVOKER")
         end
+        raidCombined:SetAttribute("groupFilter", table.concat(filter, ","))
         raidCombined:SetAttribute("unitsPerColumn", raid.unitsPerColumn)
         raidCombined:SetAttribute("maxColumns", raid.maxColumns)
         raidCombined:ClearAllPoints()

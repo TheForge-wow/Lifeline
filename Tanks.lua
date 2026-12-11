@@ -143,7 +143,7 @@ function L:GroupLabels_Update()
         local t = Label(i)
         local h = L.raidGroups[i]
         local child = h:GetAttribute("child1")
-        local has = child and child:IsShown()
+        local has = h:IsShown() and child and child:IsShown()
         if t then
             t:SetFont(L:FrameFont(), 10, "OUTLINE")
             t:ClearAllPoints()

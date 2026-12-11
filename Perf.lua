@@ -153,7 +153,7 @@ function L:Perf_Report()
     else
         P(("memory: whole UI created about %.0f KB per second"):format((perf.allGrowth or 0) / secs))
     end
-    local nInd, nSnd = #(cdb.indicators or {}), #((cdb.auraSounds and cdb.auraSounds.list) or {})
+    local nInd, nSnd = #(L:IndList() or {}), #((cdb.auraSounds and cdb.auraSounds.list) or {})
     P(("settings: range by spell %s | cast bars %s | incoming cast warnings %s | pets %s | tank frames %s | buff indicators %d | aura sounds %d | cooldown sweep %s"):format(
         (db.rangeSpell and db.rangeSpell ~= "") and db.rangeSpell or "off",
         Yes(db.castBar and db.castBar.enabled), Yes(db.incoming and db.incoming.enabled),

@@ -43,7 +43,7 @@ function L:Options_RefreshControls()
         O.win.lockBtn.text:SetText(L.db.locked and "Unlock Frames" or "Lock Frames")
     end
     if O.win and O.win.profileText then
-        O.win.profileText:SetText("Profile: " .. L:ProfileName())
+        O.win.profileText:SetText("Profile: " .. L:ProfileName() .. "   Layout: " .. (L.Layouts_Name and L:Layouts_Name() or "?"))
     end
 end
 

@@ -212,7 +212,7 @@ end
 -- has to be told what to look for again, so the icons get rebuilt.
 local function IndicatorSignature()
     local parts = { tostring(L.db and L.db.indicatorFill) }
-    for i, ind in ipairs(L.cdb.indicators or {}) do
+    for i, ind in ipairs(L:IndList() or {}) do
         local ids = {}
         local found = ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
         for id in pairs(found or {}) do ids[#ids + 1] = id end
@@ -232,7 +232,7 @@ local FILL_DIR = { TOPLEFT = "Right", LEFT = "Right", BOTTOMLEFT = "Right", TOPR
 
 local function BuildFillContainers(b, c)
     local perSpot = {}
-    for i, ind in ipairs(L.cdb.indicators or {}) do
+    for i, ind in ipairs(L:IndList() or {}) do
         local active = ind.mode == "MINE" or ind.mode == "ANY"
         local ids = active and ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
         if ids then
@@ -289,7 +289,7 @@ local function BuildIndicatorContainer(b)
     -- every indicator keeps its fixed spot (shared with Lifeline's own icons,
     -- see L:Ind_Positions); only buffs that are up get a game icon
     local positions = L:Ind_Positions()
-    for i, ind in ipairs(L.cdb.indicators or {}) do
+    for i, ind in ipairs(L:IndList() or {}) do
         local active = ind.mode == "MINE" or ind.mode == "ANY"
         local ids = active and ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
         local p = positions[i]
@@ -677,7 +677,7 @@ function L:AC_Apply(b)
 
     -- spells placed as indicators stay out of the "your buffs" row
     local exclude
-    for _, ind in ipairs(L.cdb.indicators or {}) do
+    for _, ind in ipairs(L:IndList() or {}) do
         local ids = ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
         if ids then
             exclude = exclude or {}
@@ -750,7 +750,7 @@ local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 local learnSeen = {}   -- "name:id" already checked (cleared when settings or spells change)
 local function WantedNames()
     local want = {}
-    for _, ind in ipairs((L.cdb and L.cdb.indicators) or {}) do
+    for _, ind in ipairs(L:IndList() or {}) do
         -- only buffs-that-are-up indicators use IDs ("missing" ones go by name)
         if ind.spell and ind.spell ~= "" and (ind.mode == "MINE" or ind.mode == "ANY") then
             for _, n in ipairs(L:Ind_Family(L:Ind_SpellName(ind.spell))) do want[n] = ind.spell end

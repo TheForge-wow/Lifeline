@@ -232,11 +232,12 @@ end
 ------------------------------------------------------------------------
 -- parts = { settings = bool, clickCast = bool, indicators = bool }
 function L:Profile_Export(parts)
+    if L.Layouts_SyncOut then L:Layouts_SyncOut() end
     local payload = { v = 1, addon = "Lifeline", version = L.version }
     if parts.settings then payload.settings = L.db end
     if parts.clickCast then payload.clickCast = L.cdb.clickCast end
     if parts.indicators then
-        payload.indicators = L.cdb.indicators
+        payload.indicators = L:IndList()
         payload.auraSounds = L.cdb.auraSounds
     end
     local out = {}
@@ -297,7 +298,14 @@ function L:Profile_Import(text, parts)
                 end
             end
         end
+        -- layouts: keep yours, and add the ones in the code (Layouts.lua)
+        local keepLayouts, keepOrder, keepAuto, keepLoaded, keepNext =
+            L.db.layouts, L.db.layoutOrder, L.db.layoutAuto, L.db.layoutLoaded, L.db.layoutNextId
         ReplaceContents(L.db, clean)
+        L.db.layouts, L.db.layoutOrder, L.db.layoutAuto, L.db.layoutLoaded, L.db.layoutNextId =
+            keepLayouts, keepOrder, keepAuto, keepLoaded, keepNext
+        local added = L.Layouts_ImportList and L:Layouts_ImportList(payload.settings.layouts, payload.settings.layoutOrder, Sanitize) or 0
+        if added > 0 then done[#done + 1] = added .. " layout" .. (added == 1 and "" or "s") end
         if L.DispelColorsChanged then L:DispelColorsChanged() end
         done[#done + 1] = "layout & appearance"
     end
@@ -311,7 +319,7 @@ function L:Profile_Import(text, parts)
     if parts.indicators then
         local inds = SanitizeIndicators(payload.indicators)
         if inds then
-            L.cdb.indicators = inds
+            ReplaceContents(L:IndList(), inds)
             done[#done + 1] = #inds .. " buff indicator" .. (#inds == 1 and "" or "s")
         end
         local snd = SanitizeSounds(payload.auraSounds)

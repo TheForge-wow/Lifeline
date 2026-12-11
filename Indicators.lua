@@ -98,7 +98,7 @@ local posCache, posList, posLen   -- L:Ind_Positions(), worked out once per sett
 function L:Ind_InvalidateCache() cacheList, cacheLen = nil, -1 posCache = nil end
 
 function L:Ind_Exclude()
-    local list = L.cdb and L.cdb.indicators
+    local list = L:IndList()
     local len = list and #list or 0
     if list == cacheList and len == cacheLen then return excludeCache end
     cacheList, cacheLen = list, len
@@ -164,7 +164,7 @@ local GROW = {   -- direction icons sharing a spot spread out in
 -- it): building it made new tables on every buff update of every frame,
 -- which was most of Lifeline's throwaway memory in a raid.
 function L:Ind_Positions()
-    local list = (L.cdb and L.cdb.indicators) or {}
+    local list = L:IndList() or {}
     if posCache and posList == list and posLen == #list then return posCache end
     posCache = L:Ind_PositionsBuild(list)
     posList, posLen = list, #list
@@ -222,7 +222,7 @@ local function Layout(b, n)
     if L.db.indicatorFill then
         -- reminders (drawn by Lifeline) line up from the corner, after the room
         -- the game's icons at the same spot take when their buffs are up
-        local list = (L.cdb and L.cdb.indicators) or {}
+        local list = L:IndList() or {}
         wipe(gameRoom) wipe(spotTotal) wipe(spotX)
         for i, ind in ipairs(list) do
             if L:AC_HandlesIndicator(b, i) then
@@ -266,7 +266,7 @@ local function ShowStatic(ic, spell)
 end
 
 function L:Button_UpdateIndicators(b)
-    local list = L.cdb and L.cdb.indicators
+    local list = L:IndList()
     local used = 0
     local nShown = 0
 

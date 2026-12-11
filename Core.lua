@@ -114,6 +114,7 @@ L.defaults = {
     updateNotice  = true,             -- tell me when a group / guild member has a newer Lifeline
     whatsNew      = true,             -- show the "What's new" window after an update
     groupLabels   = false,            -- "Group 1" ... above raid groups
+    groupsShown   = { true, true, true, true, true, true, true, true },   -- raid groups to show (Layouts)
     lowMana       = { enabled = false, percent = 20, healersOnly = true },
     -- tank frames: a separate small group of tanks (or players you name)
     tanks = { enabled = false, mode = "TANKS", names = "", width = 100, height = 36, spacing = 2,
@@ -165,6 +166,7 @@ L.charDefaults = {
     -- sounds when an aura is gained / fades / stacks:
     -- { spell = "Weakened Soul", trigger = "ADDED"|"REMOVED"|"STACKS", who = "ALL"|"ME", sound = "chime" }
     auraSounds = { enabled = true, list = {} },
+    layoutIndicators = {},   -- buff indicators of layouts that have their own (Layouts.lua)
     useOwnProfile = false,   -- false = use the shared Default profile
     profile = {},            -- this character's own settings (when useOwnProfile)
 }
@@ -326,6 +328,7 @@ function L:ActivateProfile()
         LifelineDB.default = CopyDefaults(L.defaults, LifelineDB.default)
         L.db = LifelineDB.default
     end
+    if L.Layouts_Init then L:Layouts_Init() end
 end
 
 function L:ProfileName()
@@ -359,7 +362,9 @@ function L:ResetCurrentProfile()
 end
 
 function L:ApplyProfileChange()
+    if L.Layouts_SyncOut and L.db then L:Layouts_SyncOut() end
     L:ActivateProfile()
+    if L.Layouts_Update then L:Layouts_Update() end
     L:Refresh(true)
     if L.Anchor_Update then L:Anchor_Update() end
     if L.Minimap_Update then L:Minimap_Update() end
@@ -461,6 +466,21 @@ SlashCmdList.LIFELINE = function(msg)
         if L.Perf_Toggle then L:Perf_Toggle() end
     elseif msg == "stress" or msg:match("^stress%s") then
         if L.Stress_Toggle then L:Stress_Toggle(msg:match("^stress%s+(%S+)")) end
+    elseif msg == "layout" or msg:match("^layout%s") or msg == "layouts" then
+        local name = msg:match("^layouts?%s+(.+)$")
+        local names = {}
+        for _, id in ipairs(L.db.layoutOrder or {}) do names[#names + 1] = L:Layouts_Name(id) end
+        if not name then
+            L:Print("Layout in use: " .. L:Layouts_Name() .. ". Your layouts: " .. table.concat(names, ", ") .. ". Switch with /ll layout <name>.")
+        else
+            local id = L:Layouts_Find(name)
+            if id then
+                L:Layouts_Use(id)
+                L:Print("Using layout \"" .. L:Layouts_Name(id) .. "\" until your group type changes.")
+            else
+                L:Print("No layout called \"" .. name .. "\". Your layouts: " .. table.concat(names, ", ") .. ".")
+            end
+        end
     elseif msg == "news" or msg == "whatsnew" or msg == "changes" then
         if L.WhatsNew_Show then L:WhatsNew_Show() end
     elseif msg == "showcase" or msg == "test all" then
@@ -480,6 +500,7 @@ SlashCmdList.LIFELINE = function(msg)
         L:Print("/ll news - what's new in this version")
         L:Print("/ll perf - record a performance report (type it again to see it)")
         L:Print("/ll stress - stress test: 40 extra frames showing you, to test raid load solo")
+        L:Print("/ll layout <name> - switch to one of your layouts")
         L:Print("/ll reset - reset frame position")
         L:Print("/ll minimap - toggle the minimap button")
     else

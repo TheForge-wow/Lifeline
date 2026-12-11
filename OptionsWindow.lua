@@ -247,7 +247,10 @@ local function CreateWindow()
     O.win:SetScript("OnShow", function()
         xpcall(function() L:Options_RefreshControls() L:Example_Refresh() end, geterrorhandler())
     end)
-    O.win:SetScript("OnHide", function() L.CloseMenu() end)
+    O.win:SetScript("OnHide", function()
+        L.CloseMenu()
+        if L.Layouts_StopEditing then L:Layouts_StopEditing() end
+    end)
     SelectPage("General")
 end
 

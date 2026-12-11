@@ -133,7 +133,7 @@ end
 
 local function BuildBuffIndicators()
     local p = NewPage("Buff Indicators")
-    local function list() return L.cdb.indicators end
+    local function list() return L:IndList() end
     p:Head("Buff indicators (this character)", nil)
     Note(p, 1, "Pick a spell and where its icon sits. |cffffffffMissing|r shows an icon only when the buff isn't there (grayed out, hidden in combat) - great for Fortitude reminders.", 560)
     Drop(p, 1, "Icons at the same spot", {

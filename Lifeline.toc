@@ -33,9 +33,11 @@ ClickCast.lua
 AuraSounds.lua
 HideBlizzard.lua
 Profiles.lua
+Layouts.lua
 OptionsCore.lua
 OptionsGeneral.lua
 OptionsLayout.lua
+OptionsLayouts.lua
 OptionsAppearance.lua
 OptionsIndicators.lua
 OptionsAuras.lua

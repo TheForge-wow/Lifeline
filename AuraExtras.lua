@@ -236,6 +236,11 @@ end
 function L:Debug_Collect(P)
     P("version", L.version, "| in combat:", tostring(InCombatLockdown() and true or false),
         "| aura containers:", tostring(L.AC_Available and L:AC_Available()))
+    if L.Layouts_Name and L.db.layouts then
+        local auto = L.db.layoutAuto or {}
+        P("layout in use:", L:Layouts_Name(), "| group type:", L:Layouts_Slot(), "| auto switch:", tostring(auto.enabled and true or false),
+            "| layouts:", #(L.db.layoutOrder or {}), "| own buff indicators:", tostring((L:Layouts_Get(L:Layouts_Loaded()) or {}).ownIndicators and true or false))
+    end
     -- frame layout (1.1.8.1)
     local ph = _G.LifelinePartyHeader
     if ph then
@@ -261,7 +266,7 @@ function L:Debug_Collect(P)
         if not x.fake and x.unit and x:IsVisible() and L.SafeBool(UnitIsUnit, x.unit, "player") then b = x break end
     end
     if not b then P("Your own frame isn't showing (join a group or turn on 'Show frames when solo').") return end
-    local list = L.cdb.indicators or {}
+    local list = L:IndList() or {}
     P("dispel highlight:", L:AC_DrawsDispel(b) and "drawn by the game (works in combat)" or "drawn by Lifeline (out of combat only)")
     P("status banners:", (L.AC_DrawsStatus and L:AC_DrawsStatus(b)) and "drawn by the game (works in combat)"
         or ((L.db.statusCC or L.db.statusIceBlock) and "drawn by Lifeline (out of combat only)" or "off"))

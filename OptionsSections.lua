@@ -10,6 +10,7 @@ local O = L.Opt
 O.TAB_BUILDERS = {}
 for _, name in ipairs({
     "General",
+    "Layouts",
     "Layout",
     "Tank Frames",
     "Bars & Text",
@@ -34,7 +35,7 @@ end
 -- ({ sub-tab label, page name }). About opens from the "i" in the title bar.
 O.SECTIONS = {
     { name = "General",       pages = { { "General", "General" } } },
-    { name = "Layout",        pages = { { "Party & Raid", "Layout" }, { "Tank Frames", "Tank Frames" } } },
+    { name = "Layout",        pages = { { "Layouts", "Layouts" }, { "Party & Raid", "Layout" }, { "Tank Frames", "Tank Frames" } } },
     { name = "Appearance",    pages = { { "Bars & Text", "Bars & Text" }, { "Textures & Colors", "Textures & Colors" } } },
     { name = "Indicators",    pages = { { "Icons & Status", "Indicators" }, { "Dispels", "Dispels" },
                                         { "Status Effects", "Status Effects" }, { "Cast Bars", "Cast Bars" } } },
