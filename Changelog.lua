@@ -6,6 +6,17 @@
 local _, L = ...
 
 L.CHANGES = {
+    { version = "1.2.9", title = "Much less memory churn in raids", lines = {
+        { "h", "Performance" },
+        { "b", "Much less memory churn, especially in raids: Lifeline now creates about a quarter of the throwaway memory 1.2.7 did, so the game has far less to clean up (fewer stutters)" },
+        { "b", "Buff indicator positions are worked out once instead of on every buff change. This was the biggest source of throwaway memory" },
+        { "b", "\"Missing buff\" reminders look up buffs far less often, and never while they can't be shown (in combat)" },
+        { "b", "The drinking banner checks at most once a second" },
+        { "b", "Buff icons are handed between frames the same careful way VuhDo does it, and only re-pointed when needed" },
+        { "h", "New tools" },
+        { "b", "New /ll stress: fills the screen with 40 test frames and simulates a busy raid, so you can see how Lifeline performs without a raid. Pair it with /ll perf" },
+        { "b", "/ll perf now shows how much memory each part of Lifeline creates, with a breakdown of the buff update" },
+    } },
     { version = "1.2.8", title = "Smoother raids and buff indicator fixes", lines = {
         { "h", "Performance" },
         { "b", "Smoother in big raids: Lifeline now creates almost no throwaway memory during updates, so the game has far less to clean up (fewer stutters, especially on Linux / Wine)" },
