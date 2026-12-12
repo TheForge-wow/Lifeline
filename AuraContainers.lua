@@ -754,37 +754,37 @@ end
 ------------------------------------------------------------------------
 -- Learning buff IDs by name
 ------------------------------------------------------------------------
-local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+local GetAuraByName = C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName
 local learnSeen = {}   -- "name:id" already checked (cleared when settings or spells change)
-local wantB, wantD = {}, {}
+local want = {}
 local function WantedNames()
-    wipe(wantB) wipe(wantD)
+    wipe(want)
     for _, ind in ipairs(L:IndList() or {}) do
-        -- only buffs-that-are-up indicators use IDs ("missing" ones go by name)
+        -- only buffs-that-are-up indicators use IDs ("missing" ones go by name;
+        -- the debuff indicator uses none)
         if not ind.debuff and ind.spell and ind.spell ~= "" and (ind.mode == "MINE" or ind.mode == "ANY") then
-            local want = wantB
             for _, n in ipairs(L:Ind_Family(L:Ind_SpellName(ind.spell))) do want[n] = ind.spell end
         end
     end
-    return wantB, wantD
+    return want
 end
 
+-- Asks for each indicator spell by name instead of reading every buff the
+-- player has: every aura the game hands back is a new table, and reading
+-- all of them was most of Lifeline's throwaway memory in a long session.
 function L:AC_LearnFrom(unit)
-    if L.AurasHidden() or not GetAuraDataByIndex or not L:AC_Available() then return end
-    local wB, wD = WantedNames()
-    if not next(wB) and not next(wD) then return end
+    if L.AurasHidden() or not GetAuraByName or not L:AC_Available() then return end
+    local w = WantedNames()
+    if not next(w) then return end
     local changed
-    for pass = 1, 2 do
-        local want, filter = wB, "HELPFUL"
-        if pass == 2 then want, filter = wD, "HARMFUL" end
-        for i = 1, next(want) and 40 or 0 do
-            local ok, a = pcall(GetAuraDataByIndex, unit, i, filter)
-            if not ok or not a then break end
-            local name, id = L.Readable(a.name), tonumber(L.Readable(a.spellId))
-            local key = type(name) == "string" and id and want[name] and (name .. ":" .. id)
+    for name, spell in pairs(w) do
+        local ok, a = pcall(GetAuraByName, unit, name, "HELPFUL")
+        if ok and a then
+            local id = tonumber(L.Readable(a.spellId))
+            local key = id and (name .. ":" .. id)
             if key and not learnSeen[key] then
                 learnSeen[key] = true
-                local ids = L:AC_SpellIDs(want[name])
+                local ids = L:AC_SpellIDs(spell)
                 if not (ids and ids[id]) then
                     local learned = Learned()
                     learned[name] = learned[name] or {}
@@ -826,14 +826,14 @@ end
 local learnQueue, nextLearn = {}, {}
 L:On("UNIT_AURA", function(_, unit)
     if L.AurasHidden() or type(unit) ~= "string" or learnQueue[unit] then return end
-    -- each player at most every 8 seconds: once IDs are learned there's little left to find
+    -- each player at most every 15 seconds: once IDs are learned there's little left to find
     if nextLearn[unit] and GetTime() < nextLearn[unit] then return end
     -- only your group (not nameplates, target, pets)
     if not (unit == "player" or unit:match("^party%d") or unit:match("^raid%d")) then return end
     learnQueue[unit] = true
     C_Timer.After(1, function()
         learnQueue[unit] = nil
-        nextLearn[unit] = GetTime() + 8
+        nextLearn[unit] = GetTime() + 15
         local t0 = L.PerfT()
         L:AC_LearnFrom(unit)
         if t0 then L.PerfAdd("learning buff IDs by name", t0) end
