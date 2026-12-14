@@ -40,7 +40,10 @@ L.defaults = {
     raid40 = { width = 72, height = 34, spacing = 2, orientation = "VERTICAL", growth = "DOWN_RIGHT",
                groupBy = "GROUP", unitsPerColumn = 5, maxColumns = 8, groupSpacing = 4 },
     sortBy        = "INDEX",          -- INDEX, NAME, ROLE
-    pets          = { enabled = false, width = 70, height = 26 },
+    pets          = { enabled = false, width = 70, height = 26,
+                      -- own movable frame (Pets.lua): flow = DOWN / UP / RIGHT / LEFT
+                      detached = false, flow = "DOWN", perLine = 5,
+                      position = { point = "CENTER", x = 320, y = 0 } },
     -- per-element nudges (pixels): x = right, y = up
     offsets = {
         name = { x = 0, y = 0 }, status = { x = 0, y = 0 }, role = { x = 0, y = 0 },
