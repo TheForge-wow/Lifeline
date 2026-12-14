@@ -65,6 +65,25 @@ local function CreatePetAnchor()
     petAnchor = a
 end
 
+-- place the "Lifeline pets" bar and show it while frames are unlocked
+function L:Pets_UpdateMover()
+    if not petAnchor or not L.db then return end
+    if InCombatLockdown() then
+        L:RunAfterCombat("petMover", function() L:Pets_UpdateMover() end)
+        return
+    end
+    local db, pets = L.db, L.db.pets
+    local pos = pets.position or {}
+    petAnchor:ClearAllPoints()
+    petAnchor:SetPoint(pos.point or "CENTER", UIParent, pos.point or "CENTER", pos.x or 0, pos.y or 0)
+    petAnchor:SetScale(db.scale)
+    local moving = pets.enabled and pets.detached and not db.locked
+    petAnchor.handle:SetShown(moving and true or false)
+    petAnchor:EnableMouse(moving and true or false)
+end
+-- locking / unlocking (L:SetLocked) only runs Anchor_Update, like the tank mover
+hooksecurefunc(L, "Anchor_Update", function() L:Pets_UpdateMover() end)
+
 local function Create()
     if partyPets or not L.anchor then return end
     CreatePetAnchor()
@@ -138,14 +157,7 @@ function L:Pets_ApplyLayout()
 
     UnregisterAttributeDriver(partyPets, "state-visibility")
     UnregisterAttributeDriver(raidPets, "state-visibility")
-    -- the mover for the own pet frame
-    local pos = pets.position or {}
-    petAnchor:ClearAllPoints()
-    petAnchor:SetPoint(pos.point or "CENTER", UIParent, pos.point or "CENTER", pos.x or 0, pos.y or 0)
-    petAnchor:SetScale(db.scale)
-    local moving = pets.enabled and pets.detached and not db.locked
-    petAnchor.handle:SetShown(moving)
-    petAnchor:EnableMouse(moving)
+    L:Pets_UpdateMover()
     if not pets.enabled then
         partyPets:Hide()
         raidPets:Hide()
