@@ -155,9 +155,13 @@ local function SetCommon(h, cfg, sortBy)
     h:SetAttribute("columnSpacing", cfg.groupSpacing or cfg.spacing)
     h:SetAttribute("columnAnchorPoint", colAnchor)
 
+    -- Order matters: every attribute change makes the game re-sort the
+    -- frames right away, and it errors if groupBy is set while groupingOrder
+    -- is still empty. That error stopped the rest of the layout (frame size
+    -- included) for anyone sorting by role. So: order first, then groupBy.
     if sortBy == "ROLE" then
-        h:SetAttribute("groupBy", "ASSIGNEDROLE")
         h:SetAttribute("groupingOrder", "TANK,HEALER,DAMAGER,NONE")
+        h:SetAttribute("groupBy", "ASSIGNEDROLE")
         h:SetAttribute("sortMethod", "INDEX")
     elseif sortBy == "NAME" then
         h:SetAttribute("groupBy", nil)
@@ -319,9 +323,9 @@ function L:Headers_ApplyLayout()
     if not byGroup then
         SetCommon(raidCombined, raid, raid.groupBy == "ROLE" and "ROLE" or (raid.groupBy == "CLASS" and "CLASS" or db.sortBy))
         if raid.groupBy == "CLASS" then
-            raidCombined:SetAttribute("groupBy", "CLASS")
             raidCombined:SetAttribute("groupingOrder",
                 "WARRIOR,PALADIN,DEATHKNIGHT,DRUID,PRIEST,SHAMAN,MONK,ROGUE,HUNTER,MAGE,WARLOCK,DEMONHUNTER,EVOKER")
+            raidCombined:SetAttribute("groupBy", "CLASS")   -- after the order (see SetCommon)
         end
         raidCombined:SetAttribute("unitsPerColumn", raid.unitsPerColumn)
         raidCombined:SetAttribute("maxColumns", raid.maxColumns)
