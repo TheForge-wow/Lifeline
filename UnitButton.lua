@@ -824,7 +824,8 @@ function L:Button_UpdateIcons(b)
     end
     if not unit then return end
     local rc = db.showReadyCheck and Readable(GetReadyCheckStatus(unit))
-    if rc or b.readyFade then
+    if type(rc) == "string" then b.readyLast = rc end   -- remembered for the end of the check
+    if db.showReadyCheck and (rc or b.readyFade) then
         rc = rc or b.readyFade
         SetReadyIcon(b.center, rc)
         b.center:Show()
@@ -1124,11 +1125,21 @@ OnFrameEvent = function(event, unit, ...)
         -- usually arrives with a group change: one refresh covers both
         L:Debounce("rosterRefresh", 0.2, RosterRefresh)
     elseif event == "RAID_TARGET_UPDATE" or event == "PARTY_LEADER_CHANGED" or event == "READY_CHECK" then
-        for _, b in ipairs(buttons) do b.readyFade = nil end
+        for _, b in ipairs(buttons) do
+            b.readyFade = nil
+            if event == "READY_CHECK" then b.readyLast = nil end
+        end
         ForAllVisible("Button_UpdateIcons")
     elseif event == "READY_CHECK_FINISHED" then
+        -- By now the game has already cleared everyone's answer, so use the
+        -- last one seen during the check: ready stays a check mark, and only
+        -- players who never answered (or said no) get the X. Like Blizzard's frames.
         for _, b in ipairs(buttons) do
-            if b.unit then b.readyFade = Readable(GetReadyCheckStatus(b.unit)) or "notready" end
+            if b.unit then
+                local st = Readable(GetReadyCheckStatus(b.unit)) or b.readyLast
+                b.readyFade = (st == "ready") and "ready" or "notready"
+            end
+            b.readyLast = nil
         end
         ForAllVisible("Button_UpdateIcons")
         C_Timer.After(6, function()
