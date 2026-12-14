@@ -1,5 +1,23 @@
 # Lifeline
 
+## v1.3.0 - Layouts
+
+### New
+- Layouts (Layout > Layouts): keep separate frame setups (position, scale, size, arrangement, raid groups shown, pet placement and optionally their own buff indicators) and switch between them automatically for solo, party, raid sizes and battlegrounds, or by hand with /ll layout <name>
+- Raid groups shown: untick raid groups you don't want to see, like the bench in groups 6-8
+- Debuff indicator (Auras > Debuff Indicators): show the debuffs you cast on a player, like Weakened Soul from your own Power Word: Shield, without turning on the whole debuff row. Works in combat
+- Pet settings have their own tab (Layout > Pet Frames), and pets can go in their own movable frame with their own direction and pets per column. Move it with Unlock Frames, like Tank Frames
+
+### Fixes
+- For players sorting by role (or grouping the raid by class), changing frame width, height and other layout settings did nothing and caused a Lua error
+- Clicking a party member's frame now targets them at any distance or in another zone, like Blizzard's frames (handy for summons). Shift/Ctrl/Alt + click targeting still only reaches nearby players. Hover a Target binding on the Click-Casting tab for a reminder
+- When a ready check ended, every frame showed a red X. Ready players now keep their check mark, and only players who weren't ready or didn't answer get the X
+- In the raid preview, pet frames could sit far below the player frames when using separate layouts by raid size
+- The preview's 25-player button is now 20, matching the 11-20 raid layout
+
+### Performance
+- Even less memory churn: learning buff IDs (like Prayer of Mending's) now only looks up the spells your indicators use
+
 ## v1.2.9 - Much less memory churn in raids
 
 ### Performance
