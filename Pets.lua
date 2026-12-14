@@ -138,11 +138,13 @@ hooksecurefunc(L, "Preview_Refresh", function()
     local count = 0
     if preview and mode and pets.enabled then
         local isRaid = mode ~= "party"
-        local cfg = isRaid and L:RaidCfg() or L.db.party
+        -- the raid size being previewed (with "Separate layouts by raid size"
+        -- the 40-player preview uses the 40-player layout, so must the pets)
+        local n = ({ raid10 = 10, raid25 = 25, raid40 = 40 })[mode] or 25
+        local cfg = isRaid and L:RaidCfg(n) or L.db.party
         count = isRaid and 4 or 2
         local blocks = isRaid and (({ raid10 = 2, raid25 = 5, raid40 = 8 })[mode] or 5) or 1
         if isRaid and cfg.groupBy ~= "GROUP" then
-            local n = ({ raid10 = 10, raid25 = 25, raid40 = 40 })[mode] or 25
             blocks = math.max(1, math.min(cfg.maxColumns or 8, math.ceil(n / math.max(1, cfg.unitsPerColumn))))
         end
         local growth = cfg.growth or "DOWN_RIGHT"
