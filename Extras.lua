@@ -151,7 +151,7 @@ function L:Showcase_Toggle()
     end
     if InCombatLockdown() then L:Print("The showcase isn't available in combat.") return end
     showcase = true
-    L:Preview_Show("raid25")
+    L:Preview_Show("raid20")
     if not L:Preview_IsShown() then showcase = false return end
     L:Print("Showcase: every indicator is switched on in this preview (your settings are unchanged). Type /ll showcase again to close it.")
 end

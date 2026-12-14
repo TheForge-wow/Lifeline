@@ -406,7 +406,7 @@ function L:Preview_Refresh()
     if not preview or not preview:IsShown() then return end
     local db = L.db
     local isRaid = previewMode ~= "party"
-    local count = ({ party = 5, raid10 = 10, raid25 = 25, raid40 = 40 })[previewMode] or 5
+    local count = ({ party = 5, raid10 = 10, raid20 = 20, raid40 = 40 })[previewMode] or 5
     local cfg = isRaid and L:RaidCfg(count) or db.party
 
     local growth = cfg.growth or "DOWN_RIGHT"
@@ -479,7 +479,7 @@ function L:Preview_Toggle(mode)
     if preview and preview:IsShown() and (not mode or mode == previewMode) then
         L:Preview_Hide()
     else
-        L:Preview_Show(mode or (IsInRaid() and "raid25" or "party"))
+        L:Preview_Show(mode or (IsInRaid() and "raid20" or "party"))
     end
 end
 

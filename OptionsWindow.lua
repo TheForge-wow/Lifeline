@@ -187,7 +187,7 @@ local function CreateWindow()
     pl:SetPoint("LEFT", O.win.lockBtn, "RIGHT", 18, 0)
     pl:SetText("Preview:")
     local prev
-    for _, m in ipairs({ { "party", "Party" }, { "raid10", "10" }, { "raid25", "25" }, { "raid40", "40" } }) do
+    for _, m in ipairs({ { "party", "Party" }, { "raid10", "10" }, { "raid20", "20" }, { "raid40", "40" } }) do
         local b = L.Button(foot, m[2], m[1] == "party" and 58 or 40, 26, function() L:Preview_Toggle(m[1]) end)
         b:SetPoint("LEFT", prev or pl, "RIGHT", prev and 4 or 8, 0)
         prev = b
