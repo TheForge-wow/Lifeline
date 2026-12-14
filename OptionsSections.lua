@@ -13,6 +13,7 @@ for _, name in ipairs({
     "Layouts",
     "Layout",
     "Tank Frames",
+    "Pet Frames",
     "Bars & Text",
     "Textures & Colors",
     "Indicators",
@@ -36,7 +37,7 @@ end
 -- ({ sub-tab label, page name }). About opens from the "i" in the title bar.
 O.SECTIONS = {
     { name = "General",       pages = { { "General", "General" } } },
-    { name = "Layout",        pages = { { "Layouts", "Layouts" }, { "Party & Raid", "Layout" }, { "Tank Frames", "Tank Frames" } } },
+    { name = "Layout",        pages = { { "Layouts", "Layouts" }, { "Party & Raid", "Layout" }, { "Tank Frames", "Tank Frames" }, { "Pet Frames", "Pet Frames" } } },
     { name = "Appearance",    pages = { { "Bars & Text", "Bars & Text" }, { "Textures & Colors", "Textures & Colors" } } },
     { name = "Indicators",    pages = { { "Icons & Status", "Indicators" }, { "Dispels", "Dispels" },
                                         { "Status Effects", "Status Effects" }, { "Cast Bars", "Cast Bars" } } },

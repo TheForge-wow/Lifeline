@@ -58,27 +58,6 @@ local function BuildGeneral()
     Check(p, 2, "Red border when a member has aggro", DB, "showAggro", false,
         "Only shown when the game lets addons read threat (it may be hidden in restricted content).")
 
-    p:Head("Pets", 2)
-    Check(p, 2, "Show pets", PETS, "enabled", true,
-        "Hunter and warlock pets get their own smaller frames: just past the party or raid frames, or in their own frame that you move with Unlock Frames (like Tank Frames).")
-    Drop(p, 2, "Where pets go", {
-        { value = false, text = "Next to the group" },
-        { value = true,  text = "In their own movable frame" },
-    }, PETS, "detached", true)
-    Slider(p, 2, "Pet width", 30, 160, 1, PETS, "width", true)
-    Slider(p, 2, "Pet height", 14, 60, 1, PETS, "height", true)
-    local flow = Drop(p, 2, "Own frame: direction", {
-        { value = "DOWN",  text = "Grow down" },
-        { value = "UP",    text = "Grow up" },
-        { value = "RIGHT", text = "Grow right" },
-        { value = "LEFT",  text = "Grow left" },
-    }, PETS, "flow", true)
-    local per = Slider(p, 2, "Own frame: pets per column / row", 1, 10, 1, PETS, "perLine", true)
-    for _, w in ipairs({ flow, per }) do
-        local old = w.Refresh
-        w.Refresh = function() old() w:SetAlpha(L.db.pets.detached and 1 or 0.4) end
-    end
-
     p:Head("Tooltips", 1)
     Drop(p, 1, "Unit tooltips on frames", {
         { value = "ALWAYS",   text = "Always show" },

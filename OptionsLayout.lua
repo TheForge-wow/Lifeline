@@ -137,3 +137,31 @@ end
 -- register the pages (OptionsSections.lua puts them in order)
 O.PAGE_BUILDERS["Layout"] = BuildLayout
 O.PAGE_BUILDERS["Tank Frames"] = BuildTanks
+
+-- Layout > Pet Frames (moved from General in 1.3.0, when pets got their own frame)
+local function BuildPets()
+    local p = NewPage("Pet Frames")
+    p:Head("Pet frames", 1)
+    Check(p, 1, "Show pets", PETS, "enabled", true,
+        "Hunter and warlock pets get their own smaller frames: just past the party or raid frames, or in their own frame that you move with Unlock Frames (like Tank Frames).")
+    Drop(p, 1, "Where pets go", {
+        { value = false, text = "Next to the group" },
+        { value = true,  text = "In their own movable frame" },
+    }, PETS, "detached", true)
+    Slider(p, 1, "Pet width", 30, 160, 1, PETS, "width", true)
+    Slider(p, 1, "Pet height", 14, 60, 1, PETS, "height", true)
+    p:Head("Own frame", 2)
+    Note(p, 2, "With \"In their own movable frame\" picked, Unlock Frames shows a \"Lifeline pets\" bar: drag it where the pets should go, like Tank Frames.")
+    local flow = Drop(p, 2, "Direction", {
+        { value = "DOWN",  text = "Grow down" },
+        { value = "UP",    text = "Grow up" },
+        { value = "RIGHT", text = "Grow right" },
+        { value = "LEFT",  text = "Grow left" },
+    }, PETS, "flow", true)
+    local per = Slider(p, 2, "Pets per column / row", 1, 10, 1, PETS, "perLine", true)
+    for _, w in ipairs({ flow, per }) do
+        local old = w.Refresh
+        w.Refresh = function() old() w:SetAlpha(L.db.pets.detached and 1 or 0.4) end
+    end
+end
+O.PAGE_BUILDERS["Pet Frames"] = BuildPets
