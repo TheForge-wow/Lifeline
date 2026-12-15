@@ -734,16 +734,45 @@ function L:AC_SetUnit(b, force)
     end
 end
 
+-- Re-point every frame's buff icons. Done a few frames at a time: in a
+-- 20-40 player raid, doing them all at once (right after combat, together
+-- with the other saved-up work) could take long enough that the game stopped
+-- it with "script ran too long".
+local AC_BATCH = 6
+local acPos, acRunning, acStepAt = 1, false, 0
+local function ACStep()
+    acStepAt = GetTime()
+    if InCombatLockdown() then
+        acRunning = false
+        L:RunAfterCombat("acrefresh", function() L:AC_RefreshAll() end)
+        return
+    end
+    local list, done = L.buttons, 0
+    while acPos <= #list and done < AC_BATCH do
+        local b = list[acPos]
+        acPos = acPos + 1
+        if not b.fake then
+            if not b.ac then L:AC_Setup(b) else L:AC_Apply(b) end
+            done = done + 1
+        end
+    end
+    if acPos <= #list then
+        C_Timer.After(0, ACStep)   -- the rest on the next frame
+    else
+        acRunning = false
+    end
+end
+
 function L:AC_RefreshAll()
     if InCombatLockdown() then
         L:RunAfterCombat("acrefresh", function() L:AC_RefreshAll() end)
         return
     end
-    for _, b in ipairs(L.buttons) do
-        if not b.fake then
-            if not b.ac then L:AC_Setup(b) else L:AC_Apply(b) end
-        end
-    end
+    acPos = 1                      -- (re)start from the first frame
+    -- a pass is already going: it picks up the restart (unless it stalled)
+    if acRunning and GetTime() - acStepAt < 1 then return end
+    acRunning = true
+    ACStep()
 end
 
 -- is this indicator drawn by a container on this button?
