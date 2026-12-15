@@ -47,6 +47,14 @@ local function BuildBars()
         { value = "DEFICIT", text = "Missing health (-12.4k)" },
     }, DB, "healthText", false)
     Slider(p, 2, "Health text size", 7, 16, 1, DB, "healthTextSize", false)
+    Drop(p, 2, "Mana text (on the power bar)", {
+        { value = "NONE",    text = "None" },
+        { value = "CURRENT", text = "Current mana (8.4k)" },
+        { value = "PERCENT", text = "Percent (72%)" },
+        { value = "BOTH",    text = "Current / max (8.4k / 11.6k)" },
+    }, DB, "manaText", false)
+    Check(p, 2, "Mana text only on mana users", DB, "manaTextManaOnly", false)
+    Slider(p, 2, "Mana text size", 6, 14, 1, DB, "manaTextSize", false)
     Drop(p, 2, "Text outline", {
         { value = "THIN",   text = "Thin outline" },
         { value = "THICK",  text = "Thick outline" },

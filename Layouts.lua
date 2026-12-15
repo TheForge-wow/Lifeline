@@ -25,7 +25,7 @@ L.LAYOUT_KEYS = {
     "position", "scale", "party", "raid", "raid20", "raid40", "raidBySize", "sortBy",
     "showPlayerInParty", "pets", "tanks", "groupLabels", "groupsShown", "offsets",
     "showDebuffs", "maxDebuffs", "debuffSize", "showBuffs", "maxBuffs", "buffSize", "bigDebuffSize",
-    "nameSize", "healthTextSize", "showPower", "powerHeight",
+    "nameSize", "healthTextSize", "manaTextSize", "showPower", "powerHeight",
 }
 
 L.LAYOUT_SLOTS = {

@@ -192,6 +192,12 @@ function L:Button_Init(b)
     b.status:SetJustifyH("CENTER")
     b.status:SetShadowOffset(1, -1)
 
+    -- mana as a number, centered on the power bar (Appearance > Text > Mana text)
+    b.ptext = ov:CreateFontString(nil, "OVERLAY")
+    b.ptext:SetWordWrap(false)
+    b.ptext:SetJustifyH("CENTER")
+    b.ptext:SetShadowOffset(1, -1)
+
     b.role = ov:CreateTexture(nil, "OVERLAY")
     b.role:SetSize(11, 11)
     b.role:SetPoint("TOPLEFT", 2, -2)
@@ -445,8 +451,13 @@ function L:Button_ApplyStyle(b)
     local flags = L:TextOutlineFlags()
     L:SetNameFont(b.name, db.nameSize, flags)
     b.status:SetFont(font, db.healthTextSize, flags)
+    b.ptext:SetFont(font, db.manaTextSize or 9, flags)
     L:TextOutlineShadow(b.name)
     L:TextOutlineShadow(b.status)
+    L:TextOutlineShadow(b.ptext)
+    b.ptext:ClearAllPoints()
+    b.ptext:SetPoint("CENTER", b.power, "CENTER", 0, 0)
+    b.ptext:SetShown(db.showPower and (db.manaText or "NONE") ~= "NONE")
     b.name:ClearAllPoints()
     b.status:ClearAllPoints()
     local nx = Off("name")
@@ -714,6 +725,44 @@ function L:Button_UpdateHealth(b)
     end
 end
 
+-- Mana as a number. Exact numbers first; if the game hides them (WoW
+-- Forever can in combat), the game's own percent formatting, like the
+-- health percent; blank only if neither works.
+local function Short(n)
+    if n >= 10000 then return ("%.1fk"):format(n / 1000) end
+    return tostring(math.floor(n + 0.5))
+end
+local MANA = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
+local function SetManaText(b, unit, token)
+    local db, t = L.db, b.ptext
+    local mode = db.manaText or "NONE"
+    if mode == "NONE" or not t then return end
+    if b.fake then
+        if db.manaTextManaOnly and (b.fake.power or "MANA") ~= "MANA" then t:SetText("") return end
+        local cur, max = (b.fake.pp or 80) * 120, 12000
+        if mode == "PERCENT" then t:SetFormattedText("%d%%", b.fake.pp or 80)
+        elseif mode == "BOTH" then t:SetText(Short(cur) .. " / " .. Short(max))
+        else t:SetText(Short(cur)) end
+        return
+    end
+    if db.manaTextManaOnly and token ~= "MANA" then t:SetText("") return end
+    local cur, max = Readable(UnitPower(unit)), Readable(UnitPowerMax(unit))
+    if cur and max and max > 0 then
+        if mode == "PERCENT" then t:SetFormattedText("%d%%", math.floor(cur / max * 100 + 0.5))
+        elseif mode == "BOTH" then t:SetText(Short(cur) .. " / " .. Short(max))
+        else t:SetText(Short(cur)) end
+        return
+    end
+    -- hidden values: let the game format the percent for us
+    if UnitPowerPercent and CurveConstants and CurveConstants.ScaleTo100 then
+        local ok = pcall(function()
+            t:SetFormattedText("%.0f%%", UnitPowerPercent(unit, MANA, false, CurveConstants.ScaleTo100))
+        end)
+        if ok then return end
+    end
+    t:SetText("")
+end
+
 function L:Button_UpdatePower(b)
     local db, unit = L.db, b.unit
     if not db.showPower then return end
@@ -722,12 +771,13 @@ function L:Button_UpdatePower(b)
         b.power:SetStatusBarColor(c.r, c.g, c.b)
         b.power:SetMinMaxValues(0, 100)
         b.power:SetValue(b.fake.pp or 80)
+        SetManaText(b)
         return
     end
     if not unit then return end
     if db.powerHealersOnly then
         local role = Readable(UnitGroupRolesAssigned(unit))
-        if role ~= "HEALER" then b.power:SetValue(0) b.powerBG:SetAlpha(0.4) return end
+        if role ~= "HEALER" then b.power:SetValue(0) b.powerBG:SetAlpha(0.4) if b.ptext then b.ptext:SetText("") end return end
     end
     b.powerBG:SetAlpha(1)
     local _, token = UnitPowerType(unit)
@@ -735,6 +785,7 @@ function L:Button_UpdatePower(b)
     local c = token and PowerBarColor and PowerBarColor[token] or { r = 0.0, g = 0.55, b = 1.0 }
     b.power:SetStatusBarColor(c.r, c.g, c.b)
     SafeSet(b.power, UnitPowerMax(unit), UnitPower(unit))
+    SetManaText(b, unit, token)
 end
 
 -- Ready check icons. The old READY_CHECK_*_TEXTURE globals aren't defined on

@@ -78,6 +78,9 @@ L.defaults = {
     nameSize      = 11,
     healthText    = "PERCENT",        -- NONE, PERCENT, DEFICIT
     healthTextSize = 10,
+    manaText      = "NONE",           -- NONE, CURRENT, PERCENT, BOTH (on the power bar)
+    manaTextManaOnly = true,          -- only on players whose power is mana
+    manaTextSize  = 9,
     textOutline   = "THIN",           -- SHADOW, THIN, THICK, NONE (names & health/status text)
 
     -- indicators
