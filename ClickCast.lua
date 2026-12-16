@@ -328,9 +328,14 @@ L.CliqueOwnsClicks = CliqueOwnsClicks
 local TARGET_MACRO = "/target [@mouseover]"
 local FOCUS_MACRO = "/focus [@mouseover]"
 
+-- smart resurrection macros on direct clicks: macrotext key -> { res =, auto = }
+-- (used to swap in "resurrect this frame's player" for released players, below)
+local resKeys = {}
+
 local function BuildAttributes(wheelMode)
     local out, wheelKeys, menus, navKeys = {}, {}, {}, {}
     local function add(k, v) out[#out + 1] = { k, v } end
+    if not wheelMode then wipe(resKeys) end
 
     -- sensible defaults even with click-casting off
     if not wheelMode then
@@ -384,6 +389,9 @@ local function BuildAttributes(wheelMode)
                 elseif bind.type == "spell" and bind.value and bind.value ~= "" then
                     local spell = L:CC_SpellName(bind.value, bind.fixedRank)
                     local res = L:CC_SmartResMacro(spell)
+                    if res and not wheelMode and not btn.wheel then
+                        resKeys[p .. "macrotext" .. n] = { res = res, auto = bind.autoTarget }
+                    end
                     if bind.autoTarget then
                         -- auto target: make the player your target, then cast on them
                         add(p .. "type" .. n, "macro")
@@ -496,7 +504,56 @@ function L:ClickCast_ApplyButton(b)
         b:SetAttribute(kv[1], kv[2])
     end
     ApplyMenus(b, menus)
+    b.__ghostRes = nil
+    L:CC_GhostCheck(b)
 end
+
+------------------------------------------------------------------------
+-- Smart resurrection on released players (ghosts). The macro finds dead
+-- players with [@mouseover,dead], but the game doesn't count a ghost as
+-- "dead", and a ghost back at the graveyard often isn't a mouseover unit at
+-- all - so the click cast the heal instead. While a frame's player is a
+-- ghost (and only out of combat, where a normal resurrection is used), its
+-- smart-res bindings name the frame's player directly. In combat the usual
+-- macro runs, so heals still work if they come back mid-fight.
+------------------------------------------------------------------------
+function L:CC_GhostCheck(b)
+    if InCombatLockdown() or not b or b.fake or not b.SetAttribute then return end
+    local unit = b.unit
+    local ghost = false
+    if unit and next(resKeys) then
+        local normal = L:CC_ResSpells()
+        ghost = (normal and L.SafeBool(UnitIsGhost, unit)) and true or false
+        if ghost then
+            for key, r in pairs(resKeys) do
+                local cast = "/cast [nocombat,@" .. unit .. "] " .. normal .. "; " .. r.res:gsub("^/cast ", "")
+                b:SetAttribute(key, r.auto and ("/target [nocombat,@" .. unit .. "][@mouseover]\n" .. cast) or cast)
+            end
+            b.__ghostRes, b.__ghostUnit = true, unit
+            return
+        end
+    end
+    if b.__ghostRes then
+        -- back to the usual macros
+        for key, r in pairs(resKeys) do
+            b:SetAttribute(key, r.auto and ("/target [@mouseover]\n" .. r.res) or r.res)
+        end
+        b.__ghostRes, b.__ghostUnit = nil, nil
+    end
+end
+
+local function GhostCheckAll()
+    if InCombatLockdown() or not next(resKeys) then return end
+    for _, b in ipairs(L.buttons) do L:CC_GhostCheck(b) end
+end
+L:On("PLAYER_REGEN_ENABLED", GhostCheckAll)
+hooksecurefunc(L, "Button_SetUnit", function(_, b) if b.__ghostRes or next(resKeys) then L:CC_GhostCheck(b) end end)
+-- releasing / being resurrected changes health and flags
+hooksecurefunc(L, "Button_UpdateHealth", function(_, b)
+    if not next(resKeys) or InCombatLockdown() or not b.unit then return end
+    local ghost = L.SafeBool(UnitIsGhost, b.unit) and true or false
+    if ghost ~= (b.__ghostRes or false) or (ghost and b.__ghostUnit ~= b.unit) then L:CC_GhostCheck(b) end
+end)
 
 function L:ClickCast_Apply()
     lastRes = ResSignature()
