@@ -149,6 +149,74 @@ local function BindButton(btn)
 end
 
 ------------------------------------------------------------------------
+-- HoT timers on buff indicator icons. Lifeline can't read an aura's time in
+-- combat on WoW Forever, but the game's own aura icons can show it: we hand
+-- each icon a text spot plus a color rule, and a flashing layer for the
+-- last 30% (the game's "pandemic" window). The game updates both, in combat
+-- too. Same method VuhDo uses.
+------------------------------------------------------------------------
+local hotTextOptions, hotTextRed
+local function HotTextOptions()
+    local red = L.db.hotTimerRed or 3
+    if hotTextOptions and hotTextRed == red then return hotTextOptions end
+    local ok, opts = pcall(function()
+        local fmt = CreateNumericRuleFormatter()
+        fmt:SetBreakpoints({
+            { threshold = 60, format = "%dm", components = { { div = 60, step = 1, rounding = Enum.NumericRuleFormatRounding.Down } } },
+            { threshold = 0, step = 1, rounding = Enum.NumericRuleFormatRounding.Down, format = "%d" },
+        })
+        local curve = C_CurveUtil.CreateColorCurve()
+        curve:SetType(Enum.LuaCurveType.Step)
+        curve:AddPoint(0, CreateColor(1, 0.25, 0.25, 1))     -- red under the threshold
+        curve:AddPoint(red, CreateColor(1, 1, 1, 1))         -- white above it
+        return {
+            textFormatter = fmt,
+            textColor = { curve = curve, property = Enum.DurationTextBindingProperty.RemainingDuration },
+        }
+    end)
+    hotTextOptions, hotTextRed = ok and opts or nil, red
+    return hotTextOptions
+end
+
+local function BindHotTimer(btn, size)
+    local db = L.db
+    -- countdown
+    if btn.TimerText then
+        local opts = db.hotTimer and btn.SetDurationText and HotTextOptions()
+        if opts then
+            btn.TimerText:SetFont(L.FONT, math.max(8, math.floor((size or 14) * 0.6)), "OUTLINE")
+            pcall(btn.SetDurationText, btn, btn.TimerText, opts)
+        else
+            if btn.ClearDurationText then pcall(btn.ClearDurationText, btn) end
+            btn.TimerText:SetText("")
+        end
+    end
+    -- flash in the last 30%: a red edge just outside the icon, pulsing
+    if btn.ClearPandemicRegions then pcall(btn.ClearPandemicRegions, btn) end
+    if btn.llFlash then btn.llFlash:Hide() end
+    if db.hotFlash and btn.AddPandemicRegion then
+        local f = btn.llFlash
+        if not f then
+            f = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
+            f:SetTexture(L.WHITE)
+            f:SetPoint("TOPLEFT", -2, 2)
+            f:SetPoint("BOTTOMRIGHT", 2, -2)
+            f:SetVertexColor(1, 0.25, 0.25, 1)
+            local ag = f:CreateAnimationGroup()
+            ag:SetLooping("BOUNCE")
+            local a = ag:CreateAnimation("Alpha")
+            a:SetFromAlpha(0.15)
+            a:SetToAlpha(1)
+            a:SetDuration(0.4)
+            btn.llFlash, btn.llFlashAnim = f, ag
+        end
+        f:Show()
+        btn.llFlashAnim:Play()
+        pcall(btn.AddPandemicRegion, btn, f)
+    end
+end
+
+------------------------------------------------------------------------
 -- Building
 ------------------------------------------------------------------------
 local function NewContainer(b)
@@ -211,7 +279,8 @@ end
 -- The spell IDs are part of it: a new rank (or a learned ID) means the game
 -- has to be told what to look for again, so the icons get rebuilt.
 local function IndicatorSignature()
-    local parts = { tostring(L.db and L.db.indicatorFill) }
+    local db = L.db or {}
+    local parts = { tostring(db.indicatorFill), tostring(db.hotTimer), tostring(db.hotTimerRed), tostring(db.hotFlash) }
     for i, ind in ipairs(L:IndList() or {}) do
         local ids = {}
         local found = ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
@@ -275,7 +344,11 @@ local function BuildFillContainers(b, c)
                 sortDirection = SortDir(),
                 templateNames = { ButtonTemplate() },
                 candidateFilters = (not g.any) and { includeSpellIDs = g.ids } or nil,
-                initializeFrame = function(btn) btn:SetSize(size, size) BindButton(btn) end,
+                initializeFrame = function(btn)
+                    btn:SetSize(size, size)
+                    BindButton(btn)
+                    if not g.any then pcall(BindHotTimer, btn, size) end   -- buffs only, not the debuff indicator
+                end,
             })
             if ok then for _, i in ipairs(g.members) do c.handled[i] = true end end
         end
@@ -311,6 +384,7 @@ local function BuildIndicatorContainer(b)
                     btn:ClearAllPoints()
                     btn:SetSize(p[5], p[5])
                     btn:SetPoint(p[1], c, p[2], p[3], p[4])
+                    if not ind.debuff then pcall(BindHotTimer, btn, p[5]) end
                 end,
             })
             if ok then c.handled[i] = true end

@@ -111,9 +111,16 @@ local function BuildAuras()
     p:Sync()
     Note(p, 1, "Your buffs, debuffs and active buff indicators are drawn by the game's own aura containers, so they keep showing in combat.", 560)
 
-    p:Head("Look", nil)
+    p:Head("Look", 1)
     Check(p, 1, "Cooldown sweep on icons", DB, "auraSwipe", false,
         "The dark sweep that shows how long a buff or debuff has left. Turning it off makes the frames cheaper to draw, which helps in 40-man raids and on Linux (Wine / Proton) if you see stutter.")
+
+    p:Head("HoT timers", 2)
+    Check(p, 2, "Countdown on my HoT icons", DB, "hotTimer", false,
+        "Seconds left, on your buff indicator icons (Renew, Rejuvenation, Prayer of Mending...). The game counts it down, so it works in combat.")
+    Slider(p, 2, "Countdown turns red at (seconds)", 1, 10, 1, DB, "hotTimerRed", false)
+    Check(p, 2, "Flash my HoTs when they're about to run out", DB, "hotFlash", false,
+        "A pulsing red edge around the icon in the HoT's last 30% (the game's refresh window: the last 4.5 seconds of a 15-second Renew). Works in combat.")
     p:Sync()
 
     -- debuff filters get their own sub-page (Auras > Debuff Filters)

@@ -145,6 +145,9 @@ L.defaults = {
     -- range
     rangeFade     = true,
     auraSwipe     = true,             -- cooldown sweep on aura icons (off = cheaper to draw)
+    hotTimer      = false,            -- countdown on buff indicator icons (the game runs it)
+    hotTimerRed   = 3,                -- ...turns red at this many seconds left
+    hotFlash      = false,            -- flash buff indicator icons in their last 30% (the game's "pandemic" window)
     rangeSpell    = "",               -- "" = the game's standard range, else a friendly spell's range
     oorAlpha      = 0.40,
 }

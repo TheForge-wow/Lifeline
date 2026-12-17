@@ -37,6 +37,12 @@
                             <Anchor point="BOTTOMRIGHT" x="1" y="0" />
                         </Anchors>
                     </FontString>
+                    <!-- HoT countdown (the game writes and colors it; see AuraContainers.lua) -->
+                    <FontString parentKey="TimerText" inherits="NumberFontNormalSmall">
+                        <Anchors>
+                            <Anchor point="CENTER" x="0" y="0" />
+                        </Anchors>
+                    </FontString>
                 </Layer>
             </Layers>
             <Frames>
@@ -65,6 +71,12 @@
                     <FontString parentKey="CountText" inherits="NumberFontNormalSmall">
                         <Anchors>
                             <Anchor point="BOTTOMRIGHT" x="1" y="0" />
+                        </Anchors>
+                    </FontString>
+                    <!-- HoT countdown (the game writes and colors it; see AuraContainers.lua) -->
+                    <FontString parentKey="TimerText" inherits="NumberFontNormalSmall">
+                        <Anchors>
+                            <Anchor point="CENTER" x="0" y="0" />
                         </Anchors>
                     </FontString>
                 </Layer>
