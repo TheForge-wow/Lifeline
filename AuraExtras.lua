@@ -226,13 +226,11 @@ function L:Debug_Report()
     P("Lifeline debug report")
     do  -- HoT timers test (Auras > Buffs & Debuffs > HoT timers)
         local st = L.hotStatus or {}
-        P("HoT timers: countdown", tostring(L.db.hotTimer), "| flash", tostring(L.db.hotFlash),
+        P("HoT countdown:", tostring(L.db.hotTimer), "| red at", tostring(L.db.hotTimerRed),
             "| icons set up:", tostring(st.calls or 0), "| text spot:", tostring(st.hasTimerText),
             "| SetDurationText:", tostring(st.hasSetDurationText), "->", tostring(st.setDurationText),
-            "| options:", tostring(st.options), "| pandemic:", tostring(st.hasAddPandemic), "->", tostring(st.addPandemic),
+            "| options:", tostring(st.options),
             st.stopped and ("| stopped: " .. st.stopped) or "")
-        P("  globals: NumericRuleFormatter", tostring((C_StringUtil and C_StringUtil.CreateNumericRuleFormatter) ~= nil), "| DurationTextBindingProperty",
-            tostring(Enum and Enum.DurationTextBindingProperty ~= nil), "| NumericRuleFormatRounding", tostring(Enum and Enum.NumericRuleFormatRounding ~= nil))
     end
     L:Debug_Collect(P)
     if L.DebugWindow_Show then

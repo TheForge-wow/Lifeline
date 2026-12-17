@@ -119,8 +119,6 @@ local function BuildAuras()
     Check(p, 2, "Countdown on my HoT icons", DB, "hotTimer", false,
         "Seconds left, on your buff indicator icons (Renew, Rejuvenation, Prayer of Mending...). The game counts it down, so it works in combat.")
     Slider(p, 2, "Countdown turns red at (seconds)", 1, 10, 1, DB, "hotTimerRed", false)
-    Check(p, 2, "Flash my HoTs when they're about to run out", DB, "hotFlash", false,
-        "A pulsing red edge around the icon in the HoT's last 30% (the game's refresh window: the last 4.5 seconds of a 15-second Renew). Works in combat.")
     p:Sync()
 
     -- debuff filters get their own sub-page (Auras > Debuff Filters)

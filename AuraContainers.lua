@@ -149,11 +149,12 @@ local function BindButton(btn)
 end
 
 ------------------------------------------------------------------------
--- HoT timers on buff indicator icons. Lifeline can't read an aura's time in
--- combat on WoW Forever, but the game's own aura icons can show it: we hand
--- each icon a text spot plus a color rule, and a flashing layer for the
--- last 30% (the game's "pandemic" window). The game updates both, in combat
--- too. Same method VuhDo uses.
+-- HoT countdown on buff indicator icons. Lifeline can't read an aura's time
+-- in combat on WoW Forever, but the game's own aura icons can show it: we
+-- hand each icon a text spot plus a color rule, and the game counts down
+-- and colors it, in combat too. Same method VuhDo uses.
+-- (A "pandemic" flash was tried too: the game never switches it on for
+-- WoW Forever's HoTs, so it was left out.)
 ------------------------------------------------------------------------
 local hotTextOptions, hotTextRed
 local function HotTextOptions()
@@ -188,7 +189,6 @@ local function BindHotTimer(btn, size)
     st.calls = (st.calls or 0) + 1
     st.hasTimerText = btn.TimerText and "yes" or "no"
     st.hasSetDurationText = btn.SetDurationText and "yes" or "no"
-    st.hasAddPandemic = btn.AddPandemicRegion and "yes" or "no"
     -- countdown
     if btn.TimerText then
         local opts = db.hotTimer and btn.SetDurationText and HotTextOptions()
@@ -200,30 +200,6 @@ local function BindHotTimer(btn, size)
             if btn.ClearDurationText then pcall(btn.ClearDurationText, btn) end
             btn.TimerText:SetText("")
         end
-    end
-    -- flash in the last 30%: a red edge just outside the icon, pulsing
-    if btn.ClearPandemicRegions then pcall(btn.ClearPandemicRegions, btn) end
-    if btn.llFlash then btn.llFlash:Hide() end
-    if db.hotFlash and btn.AddPandemicRegion then
-        local f = btn.llFlash
-        if not f then
-            f = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
-            f:SetTexture(L.WHITE)
-            f:SetPoint("TOPLEFT", -2, 2)
-            f:SetPoint("BOTTOMRIGHT", 2, -2)
-            f:SetVertexColor(1, 0.25, 0.25, 1)
-            local ag = f:CreateAnimationGroup()
-            ag:SetLooping("BOUNCE")
-            local a = ag:CreateAnimation("Alpha")
-            a:SetFromAlpha(0.15)
-            a:SetToAlpha(1)
-            a:SetDuration(0.4)
-            btn.llFlash, btn.llFlashAnim = f, ag
-        end
-        f:Show()
-        btn.llFlashAnim:Play()
-        local ok, err = pcall(btn.AddPandemicRegion, btn, f)
-        st.addPandemic = ok and "ok" or ("error: " .. tostring(err))
     end
 end
 
@@ -291,7 +267,7 @@ end
 -- has to be told what to look for again, so the icons get rebuilt.
 local function IndicatorSignature()
     local db = L.db or {}
-    local parts = { tostring(db.indicatorFill), tostring(db.hotTimer), tostring(db.hotTimerRed), tostring(db.hotFlash) }
+    local parts = { tostring(db.indicatorFill), tostring(db.hotTimer), tostring(db.hotTimerRed) }
     for i, ind in ipairs(L:IndList() or {}) do
         local ids = {}
         local found = ind.spell and ind.spell ~= "" and L:AC_SpellIDs(ind.spell)
