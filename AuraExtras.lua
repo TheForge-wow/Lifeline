@@ -224,6 +224,16 @@ function L:Debug_Report()
         lines[#lines + 1] = table.concat(t, " ")
     end
     P("Lifeline debug report")
+    do  -- HoT timers test (Auras > Buffs & Debuffs > HoT timers)
+        local st = L.hotStatus or {}
+        P("HoT timers: countdown", tostring(L.db.hotTimer), "| flash", tostring(L.db.hotFlash),
+            "| icons set up:", tostring(st.calls or 0), "| text spot:", tostring(st.hasTimerText),
+            "| SetDurationText:", tostring(st.hasSetDurationText), "->", tostring(st.setDurationText),
+            "| options:", tostring(st.options), "| pandemic:", tostring(st.hasAddPandemic), "->", tostring(st.addPandemic),
+            st.stopped and ("| stopped: " .. st.stopped) or "")
+        P("  globals: NumericRuleFormatter", tostring(CreateNumericRuleFormatter ~= nil), "| DurationTextBindingProperty",
+            tostring(Enum and Enum.DurationTextBindingProperty ~= nil), "| NumericRuleFormatRounding", tostring(Enum and Enum.NumericRuleFormatRounding ~= nil))
+    end
     L:Debug_Collect(P)
     if L.DebugWindow_Show then
         L:DebugWindow_Show(table.concat(lines, "\n"))

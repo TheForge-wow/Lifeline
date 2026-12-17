@@ -175,17 +175,26 @@ local function HotTextOptions()
         }
     end)
     hotTextOptions, hotTextRed = ok and opts or nil, red
+    L.hotStatus = L.hotStatus or {}
+    L.hotStatus.options = ok and "made" or ("failed: " .. tostring(opts))
     return hotTextOptions
 end
 
 local function BindHotTimer(btn, size)
     local db = L.db
+    local st = L.hotStatus or {}
+    L.hotStatus = st
+    st.calls = (st.calls or 0) + 1
+    st.hasTimerText = btn.TimerText and "yes" or "no"
+    st.hasSetDurationText = btn.SetDurationText and "yes" or "no"
+    st.hasAddPandemic = btn.AddPandemicRegion and "yes" or "no"
     -- countdown
     if btn.TimerText then
         local opts = db.hotTimer and btn.SetDurationText and HotTextOptions()
         if opts then
             btn.TimerText:SetFont(L.FONT, math.max(8, math.floor((size or 14) * 0.6)), "OUTLINE")
-            pcall(btn.SetDurationText, btn, btn.TimerText, opts)
+            local ok, err = pcall(btn.SetDurationText, btn, btn.TimerText, opts)
+            st.setDurationText = ok and "ok" or ("error: " .. tostring(err))
         else
             if btn.ClearDurationText then pcall(btn.ClearDurationText, btn) end
             btn.TimerText:SetText("")
@@ -212,7 +221,8 @@ local function BindHotTimer(btn, size)
         end
         f:Show()
         btn.llFlashAnim:Play()
-        pcall(btn.AddPandemicRegion, btn, f)
+        local ok, err = pcall(btn.AddPandemicRegion, btn, f)
+        st.addPandemic = ok and "ok" or ("error: " .. tostring(err))
     end
 end
 
@@ -347,7 +357,10 @@ local function BuildFillContainers(b, c)
                 initializeFrame = function(btn)
                     btn:SetSize(size, size)
                     BindButton(btn)
-                    if not g.any then pcall(BindHotTimer, btn, size) end   -- buffs only, not the debuff indicator
+                    if not g.any then
+                        local ok, err = pcall(BindHotTimer, btn, size)   -- buffs only, not the debuff indicator
+                        if not ok then L.hotStatus = L.hotStatus or {} L.hotStatus.stopped = tostring(err) end
+                    end
                 end,
             })
             if ok then for _, i in ipairs(g.members) do c.handled[i] = true end end
@@ -384,7 +397,10 @@ local function BuildIndicatorContainer(b)
                     btn:ClearAllPoints()
                     btn:SetSize(p[5], p[5])
                     btn:SetPoint(p[1], c, p[2], p[3], p[4])
-                    if not ind.debuff then pcall(BindHotTimer, btn, p[5]) end
+                    if not ind.debuff then
+                        local ok, err = pcall(BindHotTimer, btn, p[5])
+                        if not ok then L.hotStatus = L.hotStatus or {} L.hotStatus.stopped = tostring(err) end
+                    end
                 end,
             })
             if ok then c.handled[i] = true end
