@@ -160,7 +160,8 @@ local function HotTextOptions()
     local red = L.db.hotTimerRed or 3
     if hotTextOptions and hotTextRed == red then return hotTextOptions end
     local ok, opts = pcall(function()
-        local fmt = CreateNumericRuleFormatter()
+        local make = (C_StringUtil and C_StringUtil.CreateNumericRuleFormatter) or CreateNumericRuleFormatter
+        local fmt = make()
         fmt:SetBreakpoints({
             { threshold = 60, format = "%dm", components = { { div = 60, step = 1, rounding = Enum.NumericRuleFormatRounding.Down } } },
             { threshold = 0, step = 1, rounding = Enum.NumericRuleFormatRounding.Down, format = "%d" },

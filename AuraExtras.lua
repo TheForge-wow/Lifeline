@@ -231,7 +231,7 @@ function L:Debug_Report()
             "| SetDurationText:", tostring(st.hasSetDurationText), "->", tostring(st.setDurationText),
             "| options:", tostring(st.options), "| pandemic:", tostring(st.hasAddPandemic), "->", tostring(st.addPandemic),
             st.stopped and ("| stopped: " .. st.stopped) or "")
-        P("  globals: NumericRuleFormatter", tostring(CreateNumericRuleFormatter ~= nil), "| DurationTextBindingProperty",
+        P("  globals: NumericRuleFormatter", tostring((C_StringUtil and C_StringUtil.CreateNumericRuleFormatter) ~= nil), "| DurationTextBindingProperty",
             tostring(Enum and Enum.DurationTextBindingProperty ~= nil), "| NumericRuleFormatRounding", tostring(Enum and Enum.NumericRuleFormatRounding ~= nil))
     end
     L:Debug_Collect(P)
