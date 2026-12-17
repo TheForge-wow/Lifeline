@@ -444,29 +444,13 @@ function L:Debug_DurationProbe(P)
         local ok, d = pcall(C_UnitAuras.GetAuraDuration, "player", a.auraInstanceID)
         P("GetAuraDuration:", ok and type(d) or ("error: " .. tostring(d)))
         if ok and d ~= nil then
-            -- call the usual duration-object methods directly (userdata can't be listed)
-            for _, m in ipairs({ "GetRemainingDuration", "GetTotalDuration", "GetElapsedDuration", "GetEndTime", "IsZero", "HasSecretValues" }) do
-                local ok2, v = pcall(function() return d[m](d) end)
-                P("  " .. m .. ":", ok2 and Show(v) or ("not available (" .. tostring(v):sub(1, 60) .. ")"))
-            end
-            -- the important part: a step curve that is 1 in the last 3 seconds, 0 before
-            local okC, curve = pcall(C_CurveUtil.CreateCurve)
-            if okC and curve then
-                pcall(function() curve:SetType(Enum.LuaCurveType.Step) end)
-                local okP = pcall(function() curve:AddPoint(0, 1) curve:AddPoint(3, 0) end)
-                P("  step curve made:", tostring(okP))
-                for _, m in ipairs({ "EvaluateRemainingDuration", "EvaluateRemainingPercent", "EvaluateElapsedDuration" }) do
-                    local ok3, v = pcall(function() return d[m](d, curve) end)
-                    P("  " .. m .. "(curve):", ok3 and Show(v) or ("not available (" .. tostring(v):sub(1, 60) .. ")"))
-                    if ok3 and v ~= nil then
-                        local tex = UIParent:CreateTexture()
-                        local ok4, e4 = pcall(tex.SetAlpha, tex, v)
-                        P("    can set a glow's alpha from it:", ok4 and "yes" or ("no (" .. tostring(e4):sub(1, 60) .. ")"))
-                        tex:Hide()
-                    end
+            P("  duration object methods:", Methods(d))
+            for _, m in ipairs({ "GetRemainingDuration", "GetTotalDuration", "EvaluateRemainingPercent", "EvaluateRemainingDuration", "IsZero" }) do
+                local fn = type(d) == "table" and d[m] or (getmetatable(d) and type(getmetatable(d).__index) == "table" and getmetatable(d).__index[m])
+                if fn then
+                    local ok2, v = pcall(fn, d)
+                    P("  " .. m .. ":", ok2 and Show(v) or ("error: " .. tostring(v)))
                 end
-            else
-                P("  step curve made: no (" .. tostring(curve) .. ")")
             end
         end
     end
