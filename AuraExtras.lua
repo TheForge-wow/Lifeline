@@ -224,8 +224,6 @@ function L:Debug_Report()
         lines[#lines + 1] = table.concat(t, " ")
     end
     P("Lifeline debug report")
-    local okProbe, errProbe = pcall(L.Debug_DurationProbe, L, P)
-    if not okProbe then P("HoT timing test stopped:", tostring(errProbe)) end
     L:Debug_Collect(P)
     if L.DebugWindow_Show then
         L:DebugWindow_Show(table.concat(lines, "\n"))
@@ -386,76 +384,3 @@ do
     end)
 end
 
-
-
-------------------------------------------------------------------------
--- TEST BUILD: can the game time an aura for us in combat? (HoT glow idea)
--- Lists what WoW Forever offers for aura durations and tries it on your
--- own Renew (or any buff you cast on yourself). Run /ll debug once out of
--- combat and once in combat with Renew on you.
-------------------------------------------------------------------------
-local function Names(tbl, pattern)
-    local out = {}
-    if type(tbl) == "table" then
-        for k, v in pairs(tbl) do
-            if type(k) == "string" and (not pattern or k:lower():find(pattern)) then out[#out + 1] = k end
-        end
-    end
-    table.sort(out)
-    return #out > 0 and table.concat(out, ", ") or "none"
-end
-local function Show(v)
-    if v == nil then return "nil" end
-    if L.IsSecret and L.IsSecret(v) then return "HIDDEN" end
-    return tostring(v)
-end
-local function Methods(obj)
-    local mt = getmetatable(obj)
-    local idx = type(mt) == "table" and mt.__index
-    if type(idx) == "table" then return Names(idx) end
-    if type(obj) == "table" then return Names(obj) end
-    return "(can't list)"
-end
-
-function L:Debug_DurationProbe(P)
-    P("--- HoT timing test (test build) ---")
-    P("in combat:", tostring(InCombatLockdown() and true or false))
-    P("C_UnitAuras duration/expire functions:", Names(C_UnitAuras, "dura"), "|", Names(C_UnitAuras, "expir"), "|", Names(C_UnitAuras, "time"))
-    P("C_CurveUtil:", Names(C_CurveUtil), "| C_DurationUtil:", Names(C_DurationUtil))
-    P("Enum.LuaCurveType:", Enum and Names(Enum.LuaCurveType) or "none")
-    local cd = CreateFrame("Cooldown", nil, UIParent)
-    P("cooldown frame duration methods:", Names(getmetatable(cd) and getmetatable(cd).__index or {}, "dur"))
-    local sb = CreateFrame("StatusBar", nil, UIParent)
-    P("status bar timer methods:", Names(getmetatable(sb) and getmetatable(sb).__index or {}, "time"), "|", Names(getmetatable(sb) and getmetatable(sb).__index or {}, "dur"))
-    cd:Hide() sb:Hide()
-    -- your own buff on you: Renew first, else the first buff you cast
-    local a
-    if C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName then
-        local ok, r = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", "Renew", "HELPFUL|PLAYER")
-        if ok then a = r end
-    end
-    if not a and C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
-        local ok, r = pcall(C_UnitAuras.GetAuraDataByIndex, "player", 1, "HELPFUL|PLAYER")
-        if ok then a = r end
-    end
-    if not a then P("your buff on you: none found (cast Renew on yourself and run /ll debug again)") return end
-    P("your buff on you:", Show(a.name), "| id", Show(a.auraInstanceID), "| duration", Show(a.duration), "| ends at", Show(a.expirationTime), "| now", tostring(GetTime()))
-    if C_UnitAuras.GetAuraDuration and a.auraInstanceID ~= nil then
-        local ok, d = pcall(C_UnitAuras.GetAuraDuration, "player", a.auraInstanceID)
-        P("GetAuraDuration:", ok and type(d) or ("error: " .. tostring(d)))
-        if ok and d ~= nil then
-            P("  duration object methods:", Methods(d))
-            for _, m in ipairs({ "GetRemainingDuration", "GetTotalDuration", "EvaluateRemainingPercent", "EvaluateRemainingDuration", "IsZero" }) do
-                local fn = type(d) == "table" and d[m] or (getmetatable(d) and type(getmetatable(d).__index) == "table" and getmetatable(d).__index[m])
-                if fn then
-                    local ok2, v = pcall(fn, d)
-                    P("  " .. m .. ":", ok2 and Show(v) or ("error: " .. tostring(v)))
-                end
-            end
-        end
-    end
-    if C_UnitAuras.GetAuraDurationRemaining and a.auraInstanceID ~= nil then
-        local ok, v = pcall(C_UnitAuras.GetAuraDurationRemaining, "player", a.auraInstanceID)
-        P("GetAuraDurationRemaining:", ok and Show(v) or ("error: " .. tostring(v)))
-    end
-end
