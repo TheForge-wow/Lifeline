@@ -193,7 +193,19 @@ local function BindHotTimer(btn, size)
     if btn.TimerText then
         local opts = db.hotTimer and btn.SetDurationText and HotTextOptions()
         if opts then
-            btn.TimerText:SetFont(L.FONT, math.max(8, math.floor((size or 14) * 0.6)), "OUTLINE")
+            -- small, tucked into the bottom right corner (like VuhDo), so the icon stays visible
+            local t = btn.TimerText
+            t:ClearAllPoints()
+            t:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 1, 0)
+            t:SetJustifyH("RIGHT")
+            t:SetFont(L.FONT, math.max(8, math.floor((size or 14) * 0.5 + 0.5)), "OUTLINE")
+            t:SetShadowColor(0, 0, 0, 1)
+            t:SetShadowOffset(1, -1)
+            -- stacks (Prayer of Mending charges) go to the top left so the numbers don't overlap
+            if btn.CountText then
+                btn.CountText:ClearAllPoints()
+                btn.CountText:SetPoint("TOPLEFT", btn, "TOPLEFT", 0, 0)
+            end
             local ok, err = pcall(btn.SetDurationText, btn, btn.TimerText, opts)
             st.setDurationText = ok and "ok" or ("error: " .. tostring(err))
         else
