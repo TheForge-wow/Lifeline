@@ -438,15 +438,7 @@ function L:Debug_DurationProbe(P)
         local ok, r = pcall(C_UnitAuras.GetAuraDataByIndex, "player", 1, "HELPFUL|PLAYER")
         if ok then a = r end
     end
-    -- what the last aura change on you said (the event can carry handles even when lookups can't)
-    local ev = L.__probeAuraEvent
-    if ev then
-        P("last aura change on you:", ev.when, "| in combat:", ev.combat, "| added:", ev.added, "| first added id:", ev.id,
-            "| duration from it:", ev.dur, "| curve:", ev.curve, "| glow alpha:", ev.alpha)
-    else
-        P("last aura change on you: none seen yet (cast Renew on yourself, then /ll debug)")
-    end
-    if not a then P("your buff on you: none found by lookup") return end
+    if not a then P("your buff on you: none found (cast Renew on yourself and run /ll debug again)") return end
     P("your buff on you:", Show(a.name), "| id", Show(a.auraInstanceID), "| duration", Show(a.duration), "| ends at", Show(a.expirationTime), "| now", tostring(GetTime()))
     if C_UnitAuras.GetAuraDuration and a.auraInstanceID ~= nil then
         local ok, d = pcall(C_UnitAuras.GetAuraDuration, "player", a.auraInstanceID)
@@ -482,40 +474,4 @@ function L:Debug_DurationProbe(P)
         local ok, v = pcall(C_UnitAuras.GetAuraDurationRemaining, "player", a.auraInstanceID)
         P("GetAuraDurationRemaining:", ok and Show(v) or ("error: " .. tostring(v)))
     end
-end
-
-
--- TEST BUILD: remember what UNIT_AURA tells us about auras added to you
-do
-    local probe = CreateFrame("Frame")
-    probe:RegisterUnitEvent("UNIT_AURA", "player")
-    probe:SetScript("OnEvent", function(_, _, _, info)
-        if type(info) ~= "table" or info.isFullUpdate or type(info.addedAuras) ~= "table" or #info.addedAuras == 0 then return end
-        local ev = { when = date("%H:%M:%S"), combat = tostring(InCombatLockdown() and true or false),
-                     added = tostring(#info.addedAuras), id = "?", dur = "-", curve = "-", alpha = "-" }
-        local ok = pcall(function()
-            local first = info.addedAuras[1]
-            local id = first and first.auraInstanceID
-            ev.id = Show(id)
-            if id ~= nil and C_UnitAuras.GetAuraDuration then
-                local okD, d = pcall(C_UnitAuras.GetAuraDuration, "player", id)
-                ev.dur = okD and type(d) or "error"
-                if okD and d then
-                    local curve = C_CurveUtil.CreateCurve()
-                    pcall(function() curve:SetType(Enum.LuaCurveType.Step) end)
-                    curve:AddPoint(0, 1) curve:AddPoint(3, 0)
-                    local okE, v = pcall(function() return d:EvaluateRemainingDuration(curve) end)
-                    ev.curve = okE and Show(v) or ("no: " .. tostring(v):sub(1, 50))
-                    if okE and v ~= nil then
-                        local tex = UIParent:CreateTexture()
-                        local okA = pcall(tex.SetAlpha, tex, v)
-                        ev.alpha = okA and "works" or "no"
-                        tex:Hide()
-                    end
-                end
-            end
-        end)
-        if not ok then ev.id = ev.id .. " (stopped)" end
-        L.__probeAuraEvent = ev
-    end)
 end
