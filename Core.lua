@@ -11,7 +11,7 @@ function L.AurasHidden() return InCombatLockdown() or L.pretendCombat == true en
 _G.Lifeline = L
 
 L.name    = "Lifeline"
-L.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "1.3.0"
+L.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "1.3.1"
 L.discord = "https://discord.gg/yskDeZjQj7"
 
 ------------------------------------------------------------------------

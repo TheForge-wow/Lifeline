@@ -1,5 +1,14 @@
 # Lifeline
 
+## v1.3.1 - Mana text and fixes
+
+### New
+- Mana as a number on the power bar (Appearance > Bars & Text > Mana text): current, percent, or current / max, optionally only on mana users
+
+### Fixes
+- Smart resurrection didn't work on players who had released (ghosts); the click cast the heal instead
+- A "script ran too long" error could appear right after combat in 20-40 player raids. Buff and debuff icons are now updated a few frames at a time
+
 ## v1.3.0 - Layouts
 
 ### New

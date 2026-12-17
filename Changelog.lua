@@ -6,6 +6,13 @@
 local _, L = ...
 
 L.CHANGES = {
+    { version = "1.3.1", title = "Mana text and fixes", lines = {
+        { "h", "New" },
+        { "b", "Mana as a number on the power bar (Appearance > Bars & Text > Mana text): current, percent, or current / max, optionally only on mana users" },
+        { "h", "Fixes" },
+        { "b", "Smart resurrection didn't work on players who had released (ghosts); the click cast the heal instead" },
+        { "b", "A \"script ran too long\" error could appear right after combat in 20-40 player raids. Buff and debuff icons are now updated a few frames at a time" },
+    } },
     { version = "1.3.0", title = "Layouts", lines = {
         { "h", "New" },
         { "b", "Layouts (Layout > Layouts): keep separate frame setups (position, scale, size, arrangement, raid groups shown, pet placement and optionally their own buff indicators) and switch between them automatically for solo, party, raid sizes and battlegrounds, or by hand with /ll layout <name>" },
