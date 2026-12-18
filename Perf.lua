@@ -104,7 +104,9 @@ hitchFrame:SetScript("OnUpdate", function(_, elapsed)
     local ms = elapsed * 1000
     local mem = collectgarbage("count")
     local combat = InCombatLockdown() and true or false
-    if ms >= HITCH_MS and perf.memCheckFrame then
+    -- (timers run before this in a frame, so the check's slow frame shows up
+    -- one frame later: match it by time, not by a flag)
+    if ms >= HITCH_MS and perf.memCheckAt and GetTime() - perf.memCheckAt < 0.25 then
         -- /ll perf's own every-10-seconds memory check: not part of normal play
         perf.hitches.own = (perf.hitches.own or 0) + 1
     elseif ms >= HITCH_MS then
@@ -121,7 +123,6 @@ hitchFrame:SetScript("OnUpdate", function(_, elapsed)
         if #list > HITCH_KEEP then table.remove(list, 1) end
     end
     perf.fMs, perf.fTopMs, perf.fTopKey = 0, 0, nil
-    perf.memCheckFrame = nil
     lastMem, lastCombat = mem, combat
 end)
 
@@ -185,7 +186,7 @@ function L:Perf_Start()
             memTick = memTick + 1
             if memTick % 10 == 0 then
                 SampleAddonMemory()
-                perf.memCheckFrame = true   -- this check itself takes ~50 ms with many addons: the hitch log knows
+                perf.memCheckAt = GetTime()   -- this check itself takes ~50 ms with many addons: the hitch log knows
             end
             if InCombatLockdown() then perf.inCombatSecs = perf.inCombatSecs + 1 end
         end)
