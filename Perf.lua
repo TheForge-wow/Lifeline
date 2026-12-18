@@ -78,10 +78,67 @@ function L.PerfAdd(key, t0)
     e.calls = e.calls + 1
     e.total = e.total + dt
     if dt > e.max then e.max = dt end
+    -- this frame's share, for the hitch log: top-level rows, plus the buff
+    -- update parts (their parent row isn't timed when a timer runs them)
+    if key:sub(1, 2) ~= "  " or key:sub(1, 15) == "  buff update: " then perf.fMs = (perf.fMs or 0) + dt end
+    if dt > (perf.fTopMs or 0) then perf.fTopMs, perf.fTopKey = dt, key end
     -- (a cleanup during the work can make this negative: those are skipped)
     if m0 then
         local dm = collectgarbage("count") - m0
         if dm > 0 then e.kb = e.kb + dm end
+    end
+end
+
+------------------------------------------------------------------------
+-- Hitch log: every frame that took 50 ms or more while recording, with how
+-- much of it was Lifeline's own code (and which part), whether combat had
+-- just started, and whether a big memory cleanup ran. Shows whether a
+-- stutter is Lifeline's doing at all.
+------------------------------------------------------------------------
+local HITCH_MS, HITCH_KEEP = 50, 25
+local hitchFrame = CreateFrame("Frame")
+hitchFrame:Hide()
+local lastMem, lastCombat
+hitchFrame:SetScript("OnUpdate", function(_, elapsed)
+    if not perf.on then hitchFrame:Hide() return end
+    local ms = elapsed * 1000
+    local mem = collectgarbage("count")
+    local combat = InCombatLockdown() and true or false
+    if ms >= HITCH_MS then
+        local h = perf.hitches
+        h.count = h.count + 1
+        if (perf.fMs or 0) >= 5 then h.lifeline = h.lifeline + 1 end
+        local freed = lastMem and (lastMem - mem) or 0
+        local list = h.list
+        list[#list + 1] = {
+            when = date("%H:%M:%S"), ms = ms, combat = combat, started = combat and lastCombat == false,
+            life = perf.fMs or 0, top = perf.fTopKey, topMs = perf.fTopMs or 0,
+            freed = freed > 500 and freed or nil,
+        }
+        if #list > HITCH_KEEP then table.remove(list, 1) end
+    end
+    perf.fMs, perf.fTopMs, perf.fTopKey = 0, 0, nil
+    lastMem, lastCombat = mem, combat
+end)
+
+function L:Perf_HitchLines(P)
+    local h = perf.hitches
+    if not h then return end
+    P("")
+    P(("hitches (frames that took %d ms or more): %d | with Lifeline's own code over 5 ms: %d"):format(HITCH_MS, h.count, h.lifeline))
+    if h.count == 0 then
+        P("  none while recording")
+        return
+    end
+    for i = #h.list, 1, -1 do
+        local x = h.list[i]
+        P(("  %s | %.0f ms | %s | Lifeline %.1f ms%s%s"):format(x.when, x.ms,
+            x.started and "combat just started" or (x.combat and "in combat" or "out of combat"), x.life,
+            x.top and (" (most: " .. x.top:gsub("^%s+", "") .. (" %.1f ms)"):format(x.topMs)) or "",
+            x.freed and (" | memory cleanup freed %.0f KB"):format(x.freed) or ""))
+    end
+    if h.lifeline == 0 then
+        P("  Lifeline's own code was under 5 ms in every hitch: the time went to something else (the game drawing, other addons, or memory cleanup)")
     end
 end
 
@@ -107,7 +164,11 @@ function L:Perf_Start()
     memTick = 0
     SampleMemory()
     SampleAddonMemory()
+    perf.hitches = { count = 0, lifeline = 0, list = {} }
+    perf.fMs, perf.fTopMs, perf.fTopKey = 0, 0, nil
+    lastMem, lastCombat = nil, nil
     perf.on = true
+    hitchFrame:Show()
     if not fpsTicker then
         fpsTicker = C_Timer.NewTicker(1, function()
             if not perf.on then return end
@@ -181,6 +242,7 @@ function L:Perf_Report()
             e.total / e.calls, e.max, total > 0 and e.total / total * 100 or 0, e.kb or 0, (e.kb or 0) / secs))
     end
     if #rows == 0 then P("(nothing recorded)") end
+    L:Perf_HitchLines(P)
     P("")
     P("(indented rows are parts of a bigger row: buff update parts are inside frames: UNIT_AURA, stress parts inside the simulated raid events)")
 
