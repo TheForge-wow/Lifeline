@@ -104,7 +104,10 @@ hitchFrame:SetScript("OnUpdate", function(_, elapsed)
     local ms = elapsed * 1000
     local mem = collectgarbage("count")
     local combat = InCombatLockdown() and true or false
-    if ms >= HITCH_MS then
+    if ms >= HITCH_MS and perf.memCheckFrame then
+        -- /ll perf's own every-10-seconds memory check: not part of normal play
+        perf.hitches.own = (perf.hitches.own or 0) + 1
+    elseif ms >= HITCH_MS then
         local h = perf.hitches
         h.count = h.count + 1
         if (perf.fMs or 0) >= 5 then h.lifeline = h.lifeline + 1 end
@@ -118,6 +121,7 @@ hitchFrame:SetScript("OnUpdate", function(_, elapsed)
         if #list > HITCH_KEEP then table.remove(list, 1) end
     end
     perf.fMs, perf.fTopMs, perf.fTopKey = 0, 0, nil
+    perf.memCheckFrame = nil
     lastMem, lastCombat = mem, combat
 end)
 
@@ -126,6 +130,9 @@ function L:Perf_HitchLines(P)
     if not h then return end
     P("")
     P(("hitches (frames that took %d ms or more): %d | with Lifeline's own code over 5 ms: %d"):format(HITCH_MS, h.count, h.lifeline))
+    if (h.own or 0) > 0 then
+        P(("  (%d more were this report's own memory check every 10 seconds, left out: they don't happen in normal play)"):format(h.own))
+    end
     if h.count == 0 then
         P("  none while recording")
         return
@@ -176,7 +183,10 @@ function L:Perf_Start()
             SampleMemory()
             -- the per-addon number is costly to ask for, so only every 10 seconds
             memTick = memTick + 1
-            if memTick % 10 == 0 then SampleAddonMemory() end
+            if memTick % 10 == 0 then
+                SampleAddonMemory()
+                perf.memCheckFrame = true   -- this check itself takes ~50 ms with many addons: the hitch log knows
+            end
             if InCombatLockdown() then perf.inCombatSecs = perf.inCombatSecs + 1 end
         end)
     end
