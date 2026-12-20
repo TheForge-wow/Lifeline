@@ -70,6 +70,7 @@ L.defaults = {
     showHealPred  = true,
     healPredMineOnly = false,         -- only count heals you are casting
     showAbsorb    = true,
+    absorbStyle   = "AFTER",          -- AFTER: in the missing health | OVER: over the health bar from its end (shows at full health)
     overheal      = "INSIDE",         -- OFF, INSIDE (strip at the bar's edge), OUTSIDE (past the frame)
     overhealWidth = 8,
 

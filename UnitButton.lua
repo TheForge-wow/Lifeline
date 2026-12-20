@@ -158,6 +158,30 @@ function L:Button_Init(b)
     b.absorb = Bar(b.health, 1)
     b.absorb:SetStatusBarColor(1, 1, 1, 0.35)
 
+    -- shields drawn OVER the health bar, filling back from its end, so they
+    -- show at full health too (Appearance > Absorb shields). The game fills
+    -- it from the shield amount; Lifeline never needs the number.
+    b.absorbOver = CreateFrame("StatusBar", nil, b.health)
+    b.absorbOver:SetAllPoints(b.health)
+    b.absorbOver:SetFrameLevel(b.health:GetFrameLevel() + 2)
+    b.absorbOver:SetMinMaxValues(0, 1)
+    b.absorbOver:SetValue(0)
+    do
+        b.absorbOver:SetStatusBarTexture(WHITE)
+        local t = b.absorbOver:GetStatusBarTexture()
+        -- Blizzard's striped shield texture if the game has it, else a plain light fill
+        local okTex = t:SetTexture("Interface\\RaidFrame\\Shield-Overlay", "REPEAT", "REPEAT")
+        if okTex == false then
+            t:SetTexture(WHITE)
+            b.absorbOver:SetStatusBarColor(1, 1, 1, 0.45)
+        else
+            t:SetHorizTile(true)
+            t:SetVertTile(true)
+            b.absorbOver:SetStatusBarColor(1, 1, 1, 0.75)
+        end
+    end
+    b.absorbOver:Hide()
+
     -- overheal: an invisible copy of the health bar carries a second heal bar.
     -- Only the part of that heal bar that sticks out past the copy's right
     -- edge is visible (through a narrow clipping strip), so it shows exactly
@@ -404,6 +428,9 @@ function L:Button_ApplyStyle(b)
         bar:SetOrientation(dir.orient)
         bar:SetReverseFill(dir.reverse)
     end
+    -- the over-the-bar shield fills from the far end, back toward the health
+    b.absorbOver:SetOrientation(dir.orient)
+    b.absorbOver:SetReverseFill(not dir.reverse)
     local c1, c2 = dir.ends[1], dir.ends[2]
     local function hang(child, parentFill)
         child:ClearAllPoints()
@@ -653,8 +680,12 @@ function L:Button_UpdateHealth(b)
         b.ohHost:SetValue(b.fake.dead and 0 or b.fake.hp)
         b.overheal:SetMinMaxValues(0, 100)
         b.overheal:SetValue(db.showHealPred and heal or 0)
+        local over = db.absorbStyle == "OVER"
         b.absorb:SetMinMaxValues(0, 100)
-        b.absorb:SetValue((db.showAbsorb and b.fake.absorb) or 0)
+        b.absorb:SetValue((db.showAbsorb and not over and b.fake.absorb) or 0)
+        b.absorbOver:SetShown(db.showAbsorb and over)
+        b.absorbOver:SetMinMaxValues(0, 100)
+        b.absorbOver:SetValue((db.showAbsorb and over and b.fake.absorb) or 0)
         local fakeState = b.fake.dead and "DEAD" or (b.fake.offline and "OFFLINE") or (b.fake.afk and db.showAFK and "AFK")
         if fakeState then
             b.status:SetText(L:StatusText(fakeState, db.statusTimer and b.fake.since))
@@ -685,10 +716,18 @@ function L:Button_UpdateHealth(b)
         b.healPred:Hide()
     end
     if db.showAbsorb and UnitGetTotalAbsorbs then
-        b.absorb:Show()
-        SafeSet(b.absorb, maxHP, UnitGetTotalAbsorbs(unit))
+        if db.absorbStyle == "OVER" then
+            b.absorb:Hide()
+            b.absorbOver:Show()
+            SafeSet(b.absorbOver, maxHP, UnitGetTotalAbsorbs(unit))
+        else
+            b.absorbOver:Hide()
+            b.absorb:Show()
+            SafeSet(b.absorb, maxHP, UnitGetTotalAbsorbs(unit))
+        end
     else
         b.absorb:Hide()
+        b.absorbOver:Hide()
     end
 
     -- status text (with how long they've been dead / offline / AFK)

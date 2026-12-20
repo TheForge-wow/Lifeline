@@ -26,6 +26,10 @@ local function BuildBars()
     Check(p, 1, "Only show heals I'm casting", DB, "healPredMineOnly", false,
         "Ignore other healers' incoming heals and only show the heals you are casting.")
     Check(p, 1, "Show absorb shields", DB, "showAbsorb", false)
+    Drop(p, 1, "Absorb shields", {
+        { value = "AFTER", text = "After the health" },
+        { value = "OVER",  text = "Over the health bar (shows at full health)" },
+    }, DB, "absorbStyle", false)
     Drop(p, 1, "Overheal", {
         { value = "OFF",     text = "Off" },
         { value = "INSIDE",  text = "Bright strip at the bar's edge" },
